@@ -590,6 +590,19 @@ describe("cardápio, estacionamento e feriados", () => {
     expect(r.reply).not.toContain("R$");
   });
 
+  it("data no lugar dos convidados: guarda a data e pergunta os convidados de novo", () => {
+    const say = chat({ ...WHATSAPP, packages: [pkg("classic", "Zind Classic", null)] });
+    say("quero fechar uma festa");
+    say("1");
+    const r = say("23/01");
+    expect(r.state.lead.guests).toBeUndefined();
+    expect(r.state.lead.date).toBe("23/01");
+    expect(r.state.pending).toMatchObject({ type: "lead", field: "guests" });
+    say("30");
+    expect(say("à tarde").state.lead.name).toBeUndefined();
+    expect(say("Mariana").leadComplete).toMatchObject({ date: "23/01", guests: 30, name: "Mariana" });
+  });
+
   it("mudar de assunto depois de uma pergunta de confirmação responde o assunto novo", () => {
     const say = chat();
     expect(say("meia entrada quanto é?").reply).toContain("desconto para PCD");

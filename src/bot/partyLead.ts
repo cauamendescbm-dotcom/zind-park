@@ -102,6 +102,9 @@ export function firstNumber(raw: string): number | null {
   return total;
 }
 
+/** Data escrita em número: "23/01", "dia 23", "dia 23/01/2027". */
+export const DATE_IN_TEXT = /\bdia \d{1,2}(\/\d{1,2})?(\/\d{2,4})?|\b\d{1,2}\/\d{1,2}(\/\d{2,4})?/i;
+
 /** "meu nome é", "pode me chamar de"... antes do nome. */
 export const NAME_PREFIX =
   /^((oi|ol[áa])[,!\s]+)?(meu nome (é|e)|me chamo|pode me chamar de|eu sou (o|a)|sou (o|a)|sou|aqui (é|e) (o|a)|é (o|a)|e (o|a))\s+/i;
@@ -124,7 +127,9 @@ export function parseField(field: PartyLeadField, raw: string, tokens: string[])
       // "minha filha de 3 anos paga" é pergunta de idade, não 3 convidados.
       if (["ano", "anos", "mes", "meses", "paga", "pagar", "idade"].some((w) => tokens.includes(w))) return no;
       // Número por extenso só em resposta curta ("trinta"): "quero falar com uma pessoa" não é 1 convidado.
-      const n = /\d/.test(raw) || tokens.length <= 3 ? firstNumber(raw) : null;
+      // "23/01" é a data da festa, não 23 convidados.
+      const semData = raw.replace(DATE_IN_TEXT, " ");
+      const n = /\d/.test(semData) || tokens.length <= 3 ? firstNumber(semData) : null;
       return n && n > 0 && n <= 2000 ? { ok: true, value: n } : no;
     }
     case "time":
@@ -167,6 +172,7 @@ export function parseField(field: PartyLeadField, raw: string, tokens: string[])
         .trim();
       const words = name.split(/\s+/).filter(Boolean);
       if (!words.length || words.length > 5 || /\d/.test(name) || firstNumber(name) !== null) return no; // "vinte" não é nome
+      if (/^(à|a|de|pela|ao)?\s*(manhã|manha|tarde|noite|meio[- ]dia)$/i.test(name)) return no; // "à tarde" é horário
       return { ok: true, value: words.map((w) => w[0].toUpperCase() + w.slice(1)).join(" ") };
     }
     case "phone": {

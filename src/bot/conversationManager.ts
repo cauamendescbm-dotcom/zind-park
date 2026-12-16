@@ -7,6 +7,7 @@ import { containsPhrase, IntentClassifier, MIN_SCORE, SCORE, type Classification
 import { allIntents, intentById } from "./intents/index.js";
 import {
   ackFor,
+  DATE_IN_TEXT,
   findPackage,
   isCancel,
   LEAD_VOCABULARY,
@@ -340,6 +341,10 @@ export function handleMessage(text: string, previous: BotState | null, o: BotOpt
       state.leadStatus = "cancelled";
       return turn({ reply: "Tudo bem! 💛 Se mudar de ideia, é só me chamar que a gente monta a festa juntos.", intent: "FESTAS_EVENTOS" });
     }
+
+    // Mandou a data quando a pergunta era outra ("23/01" no lugar dos convidados): guarda e continua.
+    const dateInText = field !== "date" && state.lead.date === undefined ? raw.match(DATE_IN_TEXT) : null;
+    if (dateInText) state.lead.date = dateInText[0];
 
     // Uma pergunta no meio da coleta ("tem estacionamento?"): responde e volta para a festa.
     const best = cls.best && !cls.ambiguous ? cls.best : null;
