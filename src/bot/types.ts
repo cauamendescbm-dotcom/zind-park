@@ -25,6 +25,7 @@ export type IntentId =
   | "POLITICAS_FESTA"
   | "AGRADECIMENTO"
   | "FALAR_COM_HUMANO"
+  | "APAGAR_DADOS"
   | "PERGUNTA_ROBO"
   | "INFO_INDISPONIVEL";
 

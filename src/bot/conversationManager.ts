@@ -491,6 +491,8 @@ function resolveClarify(options: IntentId[], c: ClassificationDetail): IntentId 
     if (has(tokens, ["festa", "festinha", "evento", "comemorar", "comemoracao", "fazer"])) return party;
     if (has(tokens, ["parque", "uso normal", "normal", "visita", "brincar", "eu", "meu", "aniversariante", "hoje", "cortesia"])) return park;
   }
+  // Mudou de assunto ("quanto custa a festa?" depois de "a meia ou o desconto?"): vale a pergunta nova.
+  if (c.best && !options.includes(c.best.intent) && !c.ambiguous && c.best.score >= SCORE.keyword) return null;
   const scored = options
     .map((id) => ({ id, score: c.scores.find((s) => s.intent === id)?.score ?? 0 }))
     .sort((a, b) => b.score - a.score);

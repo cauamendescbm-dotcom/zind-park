@@ -137,6 +137,7 @@ const CASES: Record<IntentId, string[]> = {
     "quero falar com a organizadora",
     "quero falar com o gerente",
   ],
+  APAGAR_DADOS: ["quero apagar meus dados", "podem excluir meus dados?", "apaga meus dados por favor", "quero deletar meus dados", "quero apagar meu histórico", "exclusão de dados"],
   PERGUNTA_ROBO: ["vc é uma IA?", "vc é de verdade?", "você é um robô?", "isso é resposta automática?", "é um bot?", "você é humano?", "tô falando com uma pessoa?"],
   INFO_INDISPONIVEL: ["tem fraldário?", "tem wifi aí?", "abre no feriado?", "vocês têm promoção?", "aceitam excursão de escola?", "pode levar cachorro?",
     "abre dia 12 de outubro?", "vcs abrem no natal?", "estudante paga meia?", "tem desconto pra irmaos?",

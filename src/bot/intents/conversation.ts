@@ -52,6 +52,23 @@ export const conversationIntents: Intent[] = [
     handoff: "Cliente pediu para falar com uma pessoa da equipe.",
   },
   {
+    id: "APAGAR_DADOS",
+    name: "apagar os seus dados",
+    description: "Cliente pede para apagar os dados dele (prometido na página /privacidade). A equipe apaga e confirma.",
+    keywords: [
+      "apagar", "apagar meu dado", "apaga meu dado", "apaguem meu dado", "excluir meu dado", "exclui meu dado",
+      "deletar meu dado", "deleta meu dado", "remover meu dado", "apagar meu historico", "excluir meu historico",
+      "apagar minha conversa", "excluir minha conversa", "apagar meu cadastro", "excluir meu cadastro", "exclusao de dado", "lgpd",
+    ],
+    synonyms: [],
+    examples: ["quero apagar meus dados", "podem excluir meus dados?", "quero a exclusao dos meus dados"],
+    priority: 9,
+    scope: "geral",
+    noClarify: true,
+    response: "Claro! 💛 Já avisei nossa equipe do seu pedido para apagar os seus dados.\nEla vai apagar o seu histórico e confirmar com você por aqui.",
+    handoff: "Cliente pediu para APAGAR OS DADOS dele. Apague o histórico e confirme na conversa.",
+  },
+  {
     id: "PERGUNTA_ROBO",
     name: "se é um robô",
     description: "Cliente pergunta se está falando com robô/IA. Resposta sempre honesta.",

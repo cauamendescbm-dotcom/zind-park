@@ -582,6 +582,22 @@ describe("cardápio, estacionamento e feriados", () => {
     expect(chat(comFeriados)("abre no feriado?").reply).toContain("Nos próximos feriados");
   });
 
+  it("pedido para apagar os dados vai para a equipe, como promete a página /privacidade", () => {
+    const r = chat()("quero apagar meus dados");
+    expect(r.intent).toBe("APAGAR_DADOS");
+    expect(r.needsHuman).toBe(true);
+    expect(r.humanReason).toContain("APAGAR OS DADOS");
+    expect(r.reply).not.toContain("R$");
+  });
+
+  it("mudar de assunto depois de uma pergunta de confirmação responde o assunto novo", () => {
+    const say = chat();
+    expect(say("meia entrada quanto é?").reply).toContain("desconto para PCD");
+    const r = say("quanto custa a festa?");
+    expect(r.intent).toBe("PACOTES_FESTA");
+    expect(r.reply).not.toContain("antiderrapante");
+  });
+
   it("feriado sem cadastro continua indo para a equipe", () => {
     expect(chat(comFeriados)("abre no natal?").needsHuman).toBe(true);
     expect(chat()("abre no feriado?").needsHuman).toBe(true);
