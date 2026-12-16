@@ -7,6 +7,7 @@ import { containsPhrase, IntentClassifier, MIN_SCORE, SCORE, type Classification
 import { allIntents, intentById } from "./intents/index.js";
 import {
   ackFor,
+  DATE_IN_TEXT,
   findPackage,
   isCancel,
   LEAD_VOCABULARY,
@@ -341,6 +342,10 @@ export function handleMessage(text: string, previous: BotState | null, o: BotOpt
       return turn({ reply: "Tudo bem! 💛 Se mudar de ideia, é só me chamar que a gente monta a festa juntos.", intent: "FESTAS_EVENTOS" });
     }
 
+    // Mandou a data quando a pergunta era outra ("23/01" no lugar dos convidados): guarda e continua.
+    const dateInText = field !== "date" && state.lead.date === undefined ? raw.match(DATE_IN_TEXT) : null;
+    if (dateInText) state.lead.date = dateInText[0];
+
     // Uma pergunta no meio da coleta ("tem estacionamento?"): responde e volta para a festa.
     const best = cls.best && !cls.ambiguous ? cls.best : null;
     let questionId =
@@ -491,6 +496,8 @@ function resolveClarify(options: IntentId[], c: ClassificationDetail): IntentId 
     if (has(tokens, ["festa", "festinha", "evento", "comemorar", "comemoracao", "fazer"])) return party;
     if (has(tokens, ["parque", "uso normal", "normal", "visita", "brincar", "eu", "meu", "aniversariante", "hoje", "cortesia"])) return park;
   }
+  // Mudou de assunto ("quanto custa a festa?" depois de "a meia ou o desconto?"): vale a pergunta nova.
+  if (c.best && !options.includes(c.best.intent) && !c.ambiguous && c.best.score >= SCORE.keyword) return null;
   const scored = options
     .map((id) => ({ id, score: c.scores.find((s) => s.intent === id)?.score ?? 0 }))
     .sort((a, b) => b.score - a.score);
