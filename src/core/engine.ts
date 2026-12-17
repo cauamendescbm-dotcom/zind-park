@@ -92,7 +92,8 @@ export const OPT_OUT_REPLY =
   "Prontinho, você não vai mais receber nossas promoções por aqui 💛\nSe precisar de algo, é só chamar!";
 
 export const isOptOutKeyword = (text: string) =>
-  OPT_OUT_KEYWORDS.has(text.trim().toLowerCase().replace(/[.!]+$/, ""));
+  OPT_OUT_KEYWORDS.has(text.trim().toLowerCase().replace(/[.!]+$/, "")) ||
+  /^n[aã]o quero (mais )?receber (mais )?(mensage(m|ns)|promo[cç][aãoõ]+(es)?)( de voc[eê]s)?[.!]*$/i.test(text.trim());
 
 /**
  * Motor da conversa: recebe mensagens, espera o cliente terminar de digitar (debounce),

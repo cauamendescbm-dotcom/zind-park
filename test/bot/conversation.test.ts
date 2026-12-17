@@ -611,6 +611,58 @@ describe("cardápio, estacionamento e feriados", () => {
     expect(r.reply).not.toContain("antiderrapante");
   });
 
+  it.each([
+    "abre dia 25 de dezembro?", "vcs abrem 24/12?", "abre dia 1 de janeiro?", "abre no primeiro de janeiro?",
+    "tem desconto pra gêmeos?", "tem banheiro?", "tem ar condicionado?", "qual o instagram de vocês?", "qual o telefone?",
+    "vocês estão contratando?", "fazem permuta?", "tem hora do silêncio pra autista?", "cadeirante consegue entrar?", "quais brinquedos tem?",
+  ])("não informado pela Zind vai para a equipe, sem chute: %s", (text) => {
+    const r = chat()(text);
+    expect(r.intent).toBe("INFO_INDISPONIVEL");
+    expect(r.needsHuman).toBe(true);
+  });
+
+  it.each(["quero cancelar minha festa", "quero remarcar minha festa", "quero meu dinheiro de volta", "péssimo atendimento", "quero cancelar"])(
+    "reclamação ou cancelamento chama uma pessoa: %s",
+    (text) => {
+      const r = chat()(text);
+      expect(r.intent).toBe("FALAR_COM_HUMANO");
+      expect(r.needsHuman).toBe(true);
+    },
+  );
+
+  it("o que já tinha resposta certa continua igual", () => {
+    expect(chat()("cadeirante tem desconto?").intent).toBe("DESCONTO_PCD_AUTISMO");
+    expect(chat()("abre dia 20 de janeiro?").intent).toBe("HORARIO_FUNCIONAMENTO");
+    expect(chat()("vi no instagram, quanto custa?").intent).toBe("PRECO_PARQUE");
+    expect(chat(comFeriados)("abre dia 12 de outubro?").reply).toContain("das 10h às 22h");
+  });
+
+  const comPacote = { ...WHATSAPP, packages: [pkg("classic", "Zind Classic", null)] };
+
+  it("depois do menu da festa, a data ou os convidados já começam o pedido", () => {
+    const a = chat(comPacote);
+    a("quero fazer uma festa");
+    expect(a("dia 10/01").state.lead.date).toBe("dia 10/01");
+    const b = chat(comPacote);
+    b("quero fazer uma festa");
+    const r = b("30 pessoas");
+    expect(r.state.leadStatus).toBe("collecting");
+    expect(r.state.lead.guests).toBe(30);
+  });
+
+  it("guarda o mês escrito por extenso e soma crianças com adultos", () => {
+    const say = chat(comPacote);
+    expect(say("quero reservar uma festa pro dia 15 de fevereiro").state.lead.date).toBe("dia 15 de fevereiro");
+    say("1");
+    expect(say("15 crianças e 10 adultos").state.lead.guests).toBe(25);
+  });
+
+  it("festa maior que os pacotes não é prometida", () => {
+    const r = chat(comPacote)("festa pra 60 pessoas dá?");
+    expect(r.needsHuman).toBe(true);
+    expect(r.reply).toContain("até 30 convidados");
+  });
+
   it("feriado sem cadastro continua indo para a equipe", () => {
     expect(chat(comFeriados)("abre no natal?").needsHuman).toBe(true);
     expect(chat()("abre no feriado?").needsHuman).toBe(true);

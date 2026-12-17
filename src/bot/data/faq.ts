@@ -19,6 +19,8 @@ export const replies = {
   /** Alguém marcou o Zind num story (Instagram): agradece em vez de pedir texto. */
   storyMention: "Aaah, obrigada por marcar a gente! 💛\nFicamos muito felizes. Se quiser saber algo do parque, é só me chamar!",
   suggestionDeclined: "Tudo bem! 😊 Se precisar de algo, é só me chamar.",
+  partyTooBig: (max: number, people: number) =>
+    `Que festa grande! 🎉 Os nossos pacotes são para até ${max} convidados.\nPara ${people} pessoas, a nossa equipe confirma com você o que dá para fazer. 💛`,
   partyDoubt: "Claro! Pode me mandar a sua dúvida sobre a festa que eu te ajudo 😊",
   partyAlreadyHandedOff: "O seu pedido de festa já está com a nossa equipe de festas 💛\nA gente vai falar com você por aqui.",
   partyOnWhatsapp: "Para montar a sua festa, chama a gente no WhatsApp que a nossa equipe cuida de tudo 💛\n{{linkWhatsapp}}",
