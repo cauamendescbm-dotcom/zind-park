@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { handleMessage, type BotOptions, type BotState, type BotTurn } from "../../src/bot/index.js";
+import { emptyBotState, type IntentId } from "../../src/bot/types.js";
 import { pkg } from "../helpers.js";
 
 const WHATSAPP: BotOptions = { partyFlow: true, phoneKnown: true, whatsappLink: "https://wa.me/5547000000000", deferUnknownToAgent: false, packages: [] };
@@ -666,5 +667,34 @@ describe("cardápio, estacionamento e feriados", () => {
   it("feriado sem cadastro continua indo para a equipe", () => {
     expect(chat(comFeriados)("abre no natal?").needsHuman).toBe(true);
     expect(chat()("abre no feriado?").needsHuman).toBe(true);
+  });
+});
+
+describe("reserva de horário no parque (conversa real de 17/12/2026)", () => {
+  it.each(["Quero reserva um horário no zind", "quero reservar um horário", "quero marcar um horário"])("%s: explica que não precisa reservar", (text) => {
+    const r = chat()(text);
+    expect(r.intent).toBe("RESERVA_PARQUE");
+    expect(r.reply).toMatch(/não precisa/i);
+  });
+
+  it("perguntar o horário continua respondendo o horário", () => {
+    expect(chat()("qual o horário do parque?").intent).toBe("HORARIO_FUNCIONAMENTO");
+  });
+
+  it("reservar festa continua indo para a festa", () => {
+    expect(chat(WHATSAPP)("quero reservar uma festa").state.leadStatus).toBe("collecting");
+  });
+
+  it("\"isso\" depois de uma pergunta com duas opções não cai em \"não entendi\"", () => {
+    const parque = { ...emptyBotState(), pending: { type: "clarify" as const, options: ["HORARIO_FUNCIONAMENTO", "PAGAMENTO"] as [IntentId, IntentId] } };
+    const r = handleMessage("Isso", parque, WHATSAPP);
+    expect(r.fallback).toBeFalsy();
+    expect(r.reply).toMatch(/22h/);
+    expect(r.reply).toMatch(/pix|cart/i);
+
+    const festaOuParque = { ...emptyBotState(), pending: { type: "clarify" as const, options: ["PRECO_PARQUE", "PACOTES_FESTA"] as [IntentId, IntentId] } };
+    const r2 = handleMessage("Isso", festaOuParque, WHATSAPP);
+    expect(r2.fallback).toBeFalsy();
+    expect(r2.state.pending?.type).toBe("clarify");
   });
 });
