@@ -398,11 +398,11 @@ export class ConversationEngine {
     };
     const lead = await store.upsertOpenLead(conv.id, contact.id, conv.channel, data);
     if (!existing) await store.markCampaignLead(contact.id, lead.id);
-    await this.closeAndNotify(conv, lead);
+    await this.closeAndNotify(conv, lead, d.guestsUnder4);
   }
 
   /** Fecha o lead (o valor do pacote vem do pacotes.json, nunca do modelo) e avisa a organizadora. */
-  private async closeAndNotify(conv: Conversation, lead: Lead) {
+  private async closeAndNotify(conv: Conversation, lead: Lead, guestsUnder4?: string) {
     const { store, notifier, knowledge } = this.o;
     const pkg = knowledge.packages.find((p) => p.id === lead.packageId);
     await store.closeLead(lead.id, pkg?.price ?? null);
@@ -410,8 +410,8 @@ export class ConversationEngine {
     const sent = await notifySafely(
       notifier,
       "lead",
-      formatLeadForOrganizer(lead, pkg, CHANNEL_LABEL[conv.channel]),
-      leadTemplateParams(lead, pkg),
+      formatLeadForOrganizer(lead, pkg, CHANNEL_LABEL[conv.channel], guestsUnder4),
+      leadTemplateParams(lead, pkg, guestsUnder4),
     );
     if (!sent) await store.addHumanRequest(conv.id, `Falha ao avisar a organizadora sobre o lead ${lead.id}`);
   }

@@ -1,7 +1,8 @@
 [
   {
     "id": "after_school",
-    "name": "Zind After School",
+    "name": "Zind Pocket",
+    "aliases": ["pocket", "zind after school", "after school"],
     "price": null,
     "guests": 25,
     "space": "no Lounge Térreo",

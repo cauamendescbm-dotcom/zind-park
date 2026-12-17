@@ -30,13 +30,13 @@ describe("respostas oficiais", () => {
     expect(chat()("tem desconto para autista?").reply).toContain("50% de desconto");
   });
 
-  it("FESTAS_EVENTOS termina com o menu 1/2 e o 1 mostra os pacotes", () => {
+  it('FESTAS_EVENTOS oferece os 3 pacotes e "quero ver os pacotes" mostra', () => {
     const say = chat();
     const r = say("Vocês fazem festas?").reply!;
     expect(r).toContain("LOUNGE TÉRREO");
     expect(r).toContain("Até 25 pessoas.");
-    expect(r).toMatch(/1 — Quero conhecer os pacotes\n2 — Tenho uma dúvida sobre a festa$/);
-    const p = say("1");
+    expect(r).toMatch(/Quer conhecer nossos 3 pacotes/);
+    const p = say("quero ver os pacotes");
     expect(p.intent).toBe("PACOTES_FESTA");
     expect(p.reply).toContain("estão sendo finalizados");
   });
@@ -63,34 +63,63 @@ describe("nunca inventa preço de festa (seção 19)", () => {
     expect(say("me fala do pacote magia").reply).toContain("Magia: R$ 5.200,00");
   });
 
-  it("festa com pacotes: escolhe pelo número, diz convidados e nome, e repassa só isso", () => {
-    const packages = [pkg("after_school", "Zind After School", null), pkg("classic", "Zind Classic", null)];
-    const say = chat({ ...WHATSAPP, packages });
-    say("quero fazer uma festa");
-    expect(say("1").reply).toContain("2. 🎈 Zind Classic");
-    expect(say("2").reply).toContain("Zind Classic");
-    expect(say("sim").reply).toContain("quantos convidados");
-    expect(say("uns 40").reply).toContain("qual é o seu nome");
-    const done = say("Maria");
+  const PACOTES = {
+    ...WHATSAPP,
+    packages: [
+      { ...pkg("after_school", "Zind Pocket", null), aliases: ["pocket", "after school"] },
+      pkg("classic", "Zind Classic", null),
+      pkg("experience", "Zind Experience", null),
+    ],
+  };
+
+  it("roteiro da Zind: festa, pacotes, as 4 perguntas e o repasse", () => {
+    const say = chat(PACOTES);
+    expect(say("Quero saber sobre aniversário, vocês fazem festa?").reply).toContain("Quer conhecer nossos 3 pacotes");
+    const lista = say("sim").reply!;
+    expect(lista).toContain("2. 🎈 Zind Classic");
+    expect(lista).toContain("Bebês de 0 a 11 meses não pagam");
+    const detalhe = say("2").reply!;
+    expect(detalhe).toContain("Zind Classic");
+    expect(detalhe).toContain("Qual é a data pretendida");
+    expect(say("dia 20/02").reply).toContain("estimativa de convidados");
+    expect(say("10 abaixo de 4 anos e 20 acima de 4 anos").reply).toContain("tema");
+    const done = say("Frozen");
     expect(done.reply).toContain("Já passei o Zind Classic");
-    expect(done.leadComplete).toMatchObject({ package: "classic", guests: 40, name: "Maria" });
+    expect(done.leadComplete).toMatchObject({
+      package: "classic", date: "dia 20/02", guests: 30, guestsUnder4: "10 abaixo de 4 anos e 20 acima de 4 anos", theme: "Frozen",
+    });
   });
 
-  it('"quero fechar a festa" pergunta o pacote e aceita o nome dele', () => {
-    const say = chat({ ...WHATSAPP, packages: [pkg("after_school", "Zind After School", null), pkg("experience", "Zind Experience", null)] });
-    expect(say("quero fechar uma festa").reply).toContain("Qual pacote você quer?");
-    expect(say("o experience").reply).toContain("quantos convidados");
-    expect(say("45").reply).toContain("o Zind Experience é para até 30 convidados");
-  });
-
-  it("no meio da festa troca o pacote e não aceita número como nome", () => {
-    const say = chat({ ...WHATSAPP, packages: [pkg("after_school", "Zind After School", null), pkg("experience", "Zind Experience", null)] });
+  it("só o total de convidados: pergunta quantos têm menos de 4 anos", () => {
+    const say = chat(PACOTES);
     say("quero fechar uma festa");
-    say("1");
-    expect(say("quero o experience").reply).toContain("Trocado para o Zind Experience");
-    say("20");
-    expect(say("vinte").reply).toContain("seu nome");
-    expect(say("Maria").leadComplete).toMatchObject({ package: "experience", guests: 20, name: "Maria" });
+    say("10/01");
+    expect(say("uns 25").reply).toContain("quantos têm menos de 4 anos");
+    expect(say("nenhum").state.lead).toMatchObject({ guests: 25, guestsUnder4: "0" });
+    expect(say("ainda não sei").reply).toContain("Qual dos pacotes");
+    expect(say("pocket").leadComplete).toMatchObject({ package: "after_school", theme: "a definir" });
+  });
+
+  it.each([["20 a 30", 20], ["35 crianças e 20 adultos", 55], ["trinta", 30], ["5 menores de 4 e 15 maiores", 20]])("convidados: %s", (text, total) => {
+    const say = chat(PACOTES);
+    say("quero fechar uma festa");
+    say("10/01");
+    expect(say(text as string).state.lead.guests).toBe(total);
+  });
+
+  it("avisa quando os convidados não cabem no pacote, e aceita o nome antigo do Pocket", () => {
+    const say = chat(PACOTES);
+    expect(say("me fala do after school").reply).toContain("Zind Pocket");
+    say("10/01");
+    expect(say("45").reply).toContain("o Zind Pocket é para até 30 convidados");
+  });
+
+  it("trocar de pacote no meio mostra o novo e continua", () => {
+    const say = chat(PACOTES);
+    say("me fala do classic");
+    const r = say("e o experience?");
+    expect(r.state.lead.package).toBe("experience");
+    expect(r.reply).toContain("Qual é a data");
   });
 
   it("falando de festa, hora, estacionamento e autismo continuam sendo do parque", () => {
@@ -124,10 +153,10 @@ describe("nunca inventa preço de festa (seção 19)", () => {
   it('"minha filha de 3 anos paga" na pergunta dos convidados não vira 3 convidados', () => {
     const say = chat({ ...WHATSAPP, packages: [pkg("classic", "Zind Classic", null)] });
     say("quero fechar uma festa");
-    say("1");
+    say("10/01");
     const r = say("MINHA FILHA DE 3 ANOS PAGA");
     expect(r.state.lead.guests).toBeUndefined();
-    expect(r.reply).toContain("quantos convidados");
+    expect(r.reply).toContain("estimativa de convidados");
   });
 
   it('"tchau" e emoji sozinho são despedida, não "não entendi"', () => {
@@ -156,9 +185,9 @@ describe("contexto (seção 21) e repetição (seção 26)", () => {
     );
   });
 
-  it('"Quanto custa?" → R$ 80/hora, e "E criança de 4 anos?" → resposta curta', () => {
+  it('"Quanto custa?" → texto oficial, e "E criança de 4 anos?" → resposta curta', () => {
     const say = chat();
-    expect(say("Quanto custa?").reply).toBe("R$ 80/hora.");
+    expect(say("Quanto custa?").reply).toContain("O valor é R$ 80,00 por hora");
     expect(say("E criança de 4 anos?").reply).toBe(
       "Crianças de todas as idades pagam. Para menores de 5 anos, o acompanhante responsável é obrigatório e gratuito. 😊",
     );
@@ -170,8 +199,10 @@ describe("contexto (seção 21) e repetição (seção 26)", () => {
     expect(r).toContain("feriado");
   });
 
-  it("pergunta simples ganha resposta curta (seção 25)", () => {
-    expect(chat()("Que horas abre?").reply).toBe("De terça a sexta, das 15h às 22h.\nSábado e domingo, das 14h às 22h. 🎉\nSegunda fechamos, menos quando é feriado.");
+  it("a primeira vez ganha o texto oficial da Zind, e a repetição a versão curta", () => {
+    const say = chat();
+    expect(say("Que horas abre?").reply).toContain("Esperamos por você nos seguintes horários:");
+    expect(say("que horas abre mesmo?").reply).toBe("De terça a sexta, das 15h às 22h.\nSábado e domingo, das 14h às 22h. 🎉\nSegunda fechamos, menos quando é feriado.");
   });
 
   it("assunto já explicado não repete a resposta inteira", () => {
@@ -274,8 +305,8 @@ describe("captura de lead de festa (seção 28)", () => {
     const say = chat();
     say("quero fazer o aniversário do meu filho aí");
     say("1");
-    expect(say("sim").reply).toBe("Que legal! 🎉 Para eu te ajudar melhor, qual seria a data que você está pensando para a festa?");
-    expect(say("15/11").reply).toContain("quantos convidados");
+    expect(say("sim").reply).toContain("Qual é a data pretendida para a festa?");
+    expect(say("15/11").reply).toContain("estimativa de convidados");
     expect(say("uns 30").reply).toContain("horário");
     expect(say("à tarde").reply).toContain("Quantos anos");
     expect(say("vai fazer 6").reply).toContain("Lounge Térreo");
@@ -309,7 +340,7 @@ describe("captura de lead de festa (seção 28)", () => {
     say("quero contratar uma festa");
     const r = say("tem fraldário?");
     expect(r.reply).toContain("Essa informação eu não tenho");
-    expect(r.reply).toContain("E voltando para a festa: Qual seria a data");
+    expect(r.reply).toContain("E voltando para a festa: Qual é a data");
     expect(r.state.leadStatus).toBe("collecting");
   });
 
@@ -591,17 +622,17 @@ describe("cardápio, estacionamento e feriados", () => {
     expect(r.reply).not.toContain("R$");
   });
 
-  it("data no lugar dos convidados: guarda a data e pergunta os convidados de novo", () => {
+  it("data no lugar dos convidados não vira número de convidados", () => {
     const say = chat({ ...WHATSAPP, packages: [pkg("classic", "Zind Classic", null)] });
     say("quero fechar uma festa");
-    say("1");
     const r = say("23/01");
     expect(r.state.lead.guests).toBeUndefined();
     expect(r.state.lead.date).toBe("23/01");
     expect(r.state.pending).toMatchObject({ type: "lead", field: "guests" });
     say("30");
-    expect(say("à tarde").state.lead.name).toBeUndefined();
-    expect(say("Mariana").leadComplete).toMatchObject({ date: "23/01", guests: 30, name: "Mariana" });
+    say("5");
+    say("Moana");
+    expect(say("classic").leadComplete).toMatchObject({ date: "23/01", guests: 30, guestsUnder4: "5", theme: "Moana", package: "classic" });
   });
 
   it("mudar de assunto depois de uma pergunta de confirmação responde o assunto novo", () => {
@@ -654,7 +685,6 @@ describe("cardápio, estacionamento e feriados", () => {
   it("guarda o mês escrito por extenso e soma crianças com adultos", () => {
     const say = chat(comPacote);
     expect(say("quero reservar uma festa pro dia 15 de fevereiro").state.lead.date).toBe("dia 15 de fevereiro");
-    say("1");
     expect(say("15 crianças e 10 adultos").state.lead.guests).toBe(25);
   });
 

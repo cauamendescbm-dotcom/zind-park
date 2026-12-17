@@ -90,6 +90,8 @@ export interface PartyLeadData {
   package?: string;
   date?: string;
   guests?: number;
+  /** Quantos convidados têm menos de 4 anos (ou a resposta do cliente com as duas faixas). */
+  guestsUnder4?: string;
   time?: string;
   birthdayAge?: string;
   space?: string;

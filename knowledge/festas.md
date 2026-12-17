@@ -1,6 +1,6 @@
 # Festas: informações do PDF oficial (Orçamentos de Festas)
 
-Os 3 pacotes (Zind After School, Zind Classic e Zind Experience) estão no pacotes.json.
+Os 3 pacotes (Zind Pocket, que antes se chamava Zind After School, Zind Classic e Zind Experience) estão no pacotes.json.
 O PDF não traz valores: o orçamento é sempre com a equipe de festas. Não informe valores de festa.
 
 ## Todas as festas incluem

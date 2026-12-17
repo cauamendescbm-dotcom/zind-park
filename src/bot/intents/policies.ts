@@ -24,8 +24,8 @@ export const policyIntents: Intent[] = [
     scope: "parque",
     response:
       "Sim! 🧦\n" +
-      "O uso de meia antiderrapante é obrigatório por segurança nos brinquedos.\n" +
-      "Você pode trazer a sua de casa ou adquirir um par novinho aqui com a gente por {{precoMeia}}.",
+      "O uso de meia antiderrapante é uma medida essencial para a segurança de todos nos brinquedos e, por isso, é obrigatório.\n" +
+      "Mas não se preocupe: você pode trazer a sua de casa ou adquirir um par novinho aqui com a gente por apenas {{precoMeia}}!",
     shortResponse: "A meia antiderrapante é obrigatória 🧦\nSe não tiver, vendemos aqui por {{precoMeia}}.",
   },
 ];

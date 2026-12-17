@@ -10,12 +10,15 @@ import {
   DATE_IN_TEXT,
   findPackage,
   isCancel,
+  isUnknown,
   LEAD_VOCABULARY,
+  LEAD_INTRO,
   LEAD_START,
   NAME_PREFIX,
   leadDoneMessage,
   nextField,
   parseField,
+  parseGuests,
   questionFor,
   retryFor,
   packageNote,
@@ -24,7 +27,6 @@ import {
 import { render, renderIntent } from "./responseGenerator.js";
 import { teamOnly } from "./teamOnly.js";
 import { emptyBotState, type BotOptions, type BotState, type BotTurn, type IntentId, type PartyLeadField } from "./types.js";
-import { contentTokens } from "./utils/stopwords.js";
 
 const YES = ["sim", "quero", "pode", "claro", "isso", "bora", "aham", "uhum", "com certeza", "por favor", "pode ser", "manda", "gostaria", "tenho interesse", "vamos", "ok", "quero sim", "opa"];
 const NO = ["nao", "agora nao", "depois", "so isso", "por enquanto nao", "nao precisa", "obrigado", "obrigada"];
@@ -44,13 +46,10 @@ const WEEKEND_WORDS = ["fim", "final", "semana", "sabado", "domingo", "segunda",
 
 /** Passos da festa que continuam valendo depois de uma pergunta do parque, com o lembrete. */
 const PARTY_STEPS: Partial<Record<string, string>> = {
-  partyMenu: "quer conhecer nossos 3 pacotes? É só digitar 1 😊",
+  partyMenu: "quer conhecer nossos 3 pacotes? É só responder sim 😊",
   packageList: "qual pacote você quer conhecer? É só me dizer o número 😊",
   leadOffer: "quer que eu já anote os dados para a nossa equipe de festas? 😊",
 };
-
-/** Mensagens curtas e simples ganham resposta curta nestas intenções (seção 25). */
-const PREFER_SHORT = new Set<IntentId>(["HORARIO_FUNCIONAMENTO", "PRECO_PARQUE", "PAGAMENTO", "LOCALIZACAO"]);
 
 /** Com o assunto "festa", estas perguntas são sobre a festa e não sobre o parque (seção 20). */
 const PARTY_CONTEXT_REDIRECT: Partial<Record<IntentId, IntentId>> = {
@@ -302,11 +301,10 @@ export function handleMessage(text: string, previous: BotState | null, o: BotOpt
   function answer(id: IntentId, score: number, forceShort = false): BotTurn {
     const intent = intentById.get(id)!;
     const alreadyAnswered = state.answered.includes(id);
-    const content = contentTokens(tokens);
     const followUpQuestion = tokens[0] === "e" && tokens.length <= 6;
     // "aniversariante paga?": o "É claro que sim!" da resposta completa soaria como "sim, paga".
     const askedIfPays = id === "ANIVERSARIANTE" && has(tokens, ["paga", "pagar", "gratis", "de graca"]);
-    const short = forceShort || askedIfPays || alreadyAnswered || followUpQuestion || (PREFER_SHORT.has(id) && content.length <= 2);
+    const short = forceShort || askedIfPays || alreadyAnswered || followUpQuestion;
 
     // Pacote específico (quando o PDF já estiver cadastrado).
     if (id === "PACOTES_FESTA" && o.partyFlow) {
@@ -315,8 +313,13 @@ export function handleMessage(text: string, previous: BotState | null, o: BotOpt
         remember(id);
         // "Quer que eu já anote?" → "sim": a festa já começa com esse pacote.
         if (state.leadStatus !== "done") state.lead.package = pkg.id;
-        state.pending = { type: "leadOffer" };
-        return turn({ reply: `${describePackage(pkg)}\n\nQuer que eu já anote os dados da sua festa para a nossa equipe de festas? 😊`, intent: id, score });
+        if (state.leadStatus === "done") return turn({ reply: describePackage(pkg), intent: id, score });
+        // Pedido da Zind: depois de apresentar o pacote, pergunta os dados da festa (um por vez).
+        state.leadStatus = "collecting";
+        const field = nextField(state.lead, o);
+        if (!field) return finishLead(`${describePackage(pkg)}\n---\n`);
+        state.pending = { type: "lead", field, retries: 0 };
+        return turn({ reply: `${describePackage(pkg)}\n---\n${LEAD_INTRO}\n\n${questionFor(field, o.packages)}`, intent: id, score });
       }
     }
 
@@ -408,10 +411,10 @@ export function handleMessage(text: string, previous: BotState | null, o: BotOpt
 
     // "quero o experience" no meio da coleta: troca o pacote e continua de onde estava.
     const switched = field !== "package" ? findPackage(cls.tokens, o.packages) : undefined;
-    if (switched && state.lead.package !== undefined) {
+    if (switched && state.lead.package !== undefined && switched.id !== state.lead.package) {
       state.lead.package = switched.id;
       state.pending = { type: "lead", field, retries };
-      return turn({ reply: `Trocado para o ${switched.name}! 😊 ${questionFor(field, o.packages)}`, intent: "PACOTES_FESTA", score: SCORE.keyword });
+      return turn({ reply: `${describePackage(switched)}\n---\nDeixei anotado o ${switched.name} 😊 ${questionFor(field, o.packages)}`, intent: "PACOTES_FESTA", score: SCORE.keyword });
     }
     const chosen = field === "package" ? findPackage(cls.tokens, o.packages, true) : undefined;
     const parsed = chosen ? { ok: true as const, value: chosen.id } : parseLeadAnswer(field, raw, cls, questionId !== null);
@@ -420,8 +423,10 @@ export function handleMessage(text: string, previous: BotState | null, o: BotOpt
     if (parsed.ok && !asked) questionId = null;
     if (parsed.ok) {
       (state.lead as Record<string, unknown>)[field] = parsed.value;
+      // "10 abaixo de 4 anos e 20 acima": a divisão por idade já veio, não pergunta de novo.
+      if (field === "guests" && parseGuests(raw)?.split) state.lead.guestsUnder4 = raw.replace(/\s+/g, " ").trim().slice(0, 120);
       const next = nextField(state.lead, o);
-      const note = field === "space" ? spaceNote(state.lead) : field === "guests" ? packageNote(state.lead, o.packages) : "";
+      const note = field === "space" ? spaceNote(state.lead) : field === "guests" || field === "package" ? packageNote(state.lead, o.packages) : "";
       if (!next) {
         const done = finishLead(note);
         return questionId ? { ...done, reply: `${questionReply()}\n\n${done.reply}`, ...handoff() } : done;
@@ -476,6 +481,8 @@ export function handleMessage(text: string, previous: BotState | null, o: BotOpt
 function parseLeadAnswer(field: PartyLeadField, raw: string, c: ClassificationDetail, strongIntent: boolean) {
   const no = { ok: false } as const;
   const startsAsQuestion = (tokens: string[]) => has(tokens.slice(0, 1), QUESTION_WORDS);
+  // "ainda não sei" é resposta para o tema (o próprio robô sugere), não um "não".
+  if (field === "theme" && isUnknown(c.tokens)) return parseField(field, raw, c.tokens);
   if (field === "name" || field === "theme") {
     const answer = field === "name" ? raw.replace(NAME_PREFIX, "") : raw;
     const a = answer === raw ? c : classifier.classify(answer);

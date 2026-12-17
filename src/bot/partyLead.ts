@@ -8,17 +8,19 @@ import { containsPhrase } from "./intentClassifier.js";
  * Os valores guardados são o que o cliente escreveu (sem inventar nada).
  */
 
-export const LEAD_START = "Que legal! 🎉 Para eu te ajudar melhor, qual seria a data que você está pensando para a festa?";
+export const LEAD_INTRO = "Para eu montar uma proposta personalizada e verificar a disponibilidade da nossa agenda, me conta algumas coisinhas 😊";
+export const LEAD_START = `Que legal! 🎉 ${LEAD_INTRO}\n\nQual é a data pretendida para a festa?`;
 
 const packageList = (packages: PartyPackage[]) => packages.map((p, i) => `${i + 1} — ${p.name}`).join("\n");
 
 const QUESTIONS: Record<Exclude<PartyLeadField, "package">, string> = {
-  date: "Qual seria a data que você está pensando para a festa?",
-  guests: "E aproximadamente quantos convidados vocês imaginam?",
+  date: "Qual é a data pretendida para a festa?",
+  guests: "Qual a estimativa de convidados? Me conta quantos têm menos de 4 anos e quantos têm 4 anos ou mais 😊",
+  guestsUnder4: "E desses convidados, quantos têm menos de 4 anos?",
   time: "E qual horário vocês preferem para a festa?",
   birthdayAge: "Quantos anos o aniversariante vai fazer? 🎂",
   space: `Qual espaço combina mais com vocês: o ${parkConfig.partySpaces.lounge.name} (até ${parkConfig.partySpaces.lounge.maxPeople} pessoas) ou o Salão VIP, no 2º andar?`,
-  theme: "E já pensou no tema da festa? 🎈",
+  theme: "Qual o tema que o aniversariante gostaria? 🎈",
   name: "Para eu passar tudo para a nossa equipe de festas, qual é o seu nome?",
   phone: "E qual o seu WhatsApp com DDD, para a equipe falar com você?",
 };
@@ -26,6 +28,7 @@ const QUESTIONS: Record<Exclude<PartyLeadField, "package">, string> = {
 const RETRY: Record<Exclude<PartyLeadField, "package">, string> = {
   date: 'Me conta a data que você imagina para a festa? Pode ser aproximada, tipo "15/11" ou "um sábado de novembro" 😊',
   guests: "Pode ser um número aproximado, tipo 20 ou 30 convidados 😊",
+  guestsUnder4: 'Pode ser aproximado, tipo "uns 5" ou "nenhum" 😊',
   time: 'Qual horário seria melhor? Pode ser algo como "15h" ou "à tarde" 😊',
   birthdayAge: "Quantos aninhos o aniversariante vai fazer? Se não for aniversário, é só me dizer 😊",
   space: 'É só me dizer "Lounge" ou "Salão VIP". Se ainda não souber, sem problema, a equipe de festas te ajuda a escolher 😊',
@@ -44,22 +47,29 @@ const CANCEL = ["desisti", "deixa para la", "nao quero mais", "esquece", "outra 
 type LeadOptions = Pick<BotOptions, "phoneKnown" | "packages">;
 
 /**
- * Com os pacotes cadastrados, a festa é só: pacote, convidados e nome. O contato vem do WhatsApp
- * e a equipe de festas combina o resto (data, horário, tema) direto com o cliente.
+ * Com os pacotes cadastrados, a Zind pediu 4 dados obrigatórios (17/12/2026): data, convidados por faixa
+ * de idade, tema e pacote. O nome e o contato vêm do WhatsApp; o resto a equipe de festas combina.
  */
 export function fieldOrder(o: LeadOptions): PartyLeadField[] {
   const order: PartyLeadField[] = o.packages.length
-    ? ["package", "guests", "name"]
+    ? ["date", "guests", "guestsUnder4", "theme", "package"]
     : ["date", "guests", "time", "birthdayAge", "space", "theme", "name"];
   return o.phoneKnown ? order : [...order, "phone"];
 }
 
 export function nextField(lead: PartyLeadData, o: LeadOptions): PartyLeadField | null {
-  return fieldOrder(o).find((f) => lead[f] === undefined && !lead.skipped?.includes(f)) ?? null;
+  return (
+    fieldOrder(o).find(
+      (f) =>
+        lead[f] === undefined &&
+        !lead.skipped?.includes(f) &&
+        !(f === "guestsUnder4" && lead.guests === undefined), // sem o total, não faz sentido perguntar a divisão
+    ) ?? null
+  );
 }
 
 export const questionFor = (field: PartyLeadField, packages: PartyPackage[] = []) =>
-  field === "package" ? `Qual pacote você quer?\n${packageList(packages)}` : QUESTIONS[field];
+  field === "package" ? `Qual dos pacotes você achou que combina mais com vocês?\n${packageList(packages)}` : QUESTIONS[field];
 export const retryFor = (field: PartyLeadField, packages: PartyPackage[] = []) =>
   field === "package" ? `É só me dizer o número ou o nome do pacote 😊\n${packageList(packages)}` : RETRY[field];
 
@@ -67,7 +77,7 @@ const ORDINALS = [["1", "primeiro", "um"], ["2", "segundo", "dois"], ["3", "terc
 
 /** Pacote pelo nome ("classic", "zind experience") ou pela posição na lista ("2", "o segundo"). */
 export function findPackage(tokens: string[], packages: PartyPackage[], byNumber = false): PartyPackage | undefined {
-  const byName = packages.find((p) => containsPhrase(tokens, p.name) || containsPhrase(tokens, p.id.replace(/_/g, " ")));
+  const byName = packages.find((p) => [p.name, p.id.replace(/_/g, " "), ...(p.aliases ?? [])].some((n) => containsPhrase(tokens, n)));
   if (byName || !byNumber || tokens.length > 4) return byName;
   return packages.find((_, i) => ORDINALS[i]?.some((w) => tokens.includes(w)));
 }
@@ -75,10 +85,10 @@ export const ackFor = (lead: PartyLeadData) =>
   ACKS[(Object.keys(lead).filter((k) => k !== "skipped").length + (lead.skipped?.length ?? 0)) % ACKS.length];
 
 /** Palavras da coleta que a correção de digitação deve conhecer. */
-export const LEAD_VOCABULARY = [...MONTHS, ...DATE_WORDS, ...UNKNOWN, ...CANCEL, "manha", "tarde", "noite", "lounge", "terreo", "salao", "vip", "andar"];
+export const LEAD_VOCABULARY = ["pocket", "classic", "experience", ...MONTHS, ...DATE_WORDS, ...UNKNOWN, ...CANCEL, "manha", "tarde", "noite", "lounge", "terreo", "salao", "vip", "andar"];
 
 export const isCancel = (tokens: string[]) => CANCEL.some((c) => containsPhrase(tokens, c));
-const isUnknown = (tokens: string[]) => UNKNOWN.some((u) => containsPhrase(tokens, u));
+export const isUnknown = (tokens: string[]) => UNKNOWN.some((u) => containsPhrase(tokens, u));
 
 const clean = (raw: string, max: number) => raw.replace(/\s+/g, " ").trim().replace(/[.!]+$/, "").slice(0, max);
 const NUMBER_WORDS: Record<string, number> = {
@@ -106,6 +116,27 @@ export function firstNumber(raw: string): number | null {
 export const DATE_IN_TEXT =
   /\b(dia )?\d{1,2} de (janeiro|fevereiro|mar[cç]o|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\b|\bdia \d{1,2}(\/\d{1,2})?(\/\d{2,4})?|\b\d{1,2}\/\d{1,2}(\/\d{2,4})?/i;
 
+/**
+ * Convidados da festa: "30", "10 abaixo de 4 anos e 20 acima", "35 crianças e 20 adultos".
+ * Duas quantidades somam (e a divisão por idade fica guardada); "20 a 30" é uma faixa, não soma.
+ */
+export function parseGuests(raw: string): { total: number; split: boolean } | null {
+  // Tira o que não é quantidade: a data da festa e as idades ("4 anos", "abaixo de 4").
+  const text = raw
+    .replace(DATE_IN_TEXT, " ")
+    .replace(/\b(abaixo|acima|menos|mais|menor|menores|maior|maiores|at[eé])\s+(de|que|dos)?\s*(4|quatro)\b(\s*(anos?|aninhos?))?/gi, "$1")
+    .replace(/\b\d{1,2}\s*(anos?|aninhos?|m[eê]s|meses)\b/gi, " ");
+  const range = /\d+\s*(a|à|ou|-|até)\s*\d+/i.test(text);
+  const numbers = [...text.matchAll(/\d+/g)].map((m) => Number(m[0]));
+  if (numbers.length >= 2 && !range) {
+    const total = numbers.reduce((a, b) => a + b, 0);
+    return total > 0 && total <= 2000 ? { total, split: true } : null;
+  }
+  // Número por extenso só em resposta curta ("trinta"): "quero falar com uma pessoa" não é 1 convidado.
+  const n = numbers[0] ?? (raw.trim().split(/\s+/).length <= 3 ? firstNumber(text) : null);
+  return n && n > 0 && n <= 2000 ? { total: n, split: false } : null;
+}
+
 /** "meu nome é", "pode me chamar de"... antes do nome. */
 export const NAME_PREFIX =
   /^((oi|ol[áa])[,!\s]+)?(meu nome (é|e)|me chamo|pode me chamar de|eu sou (o|a)|sou (o|a)|sou|aqui (é|e) (o|a)|é (o|a)|e (o|a))\s+/i;
@@ -126,15 +157,15 @@ export function parseField(field: PartyLeadField, raw: string, tokens: string[])
       return no;
     case "guests": {
       // "minha filha de 3 anos paga" é pergunta de idade, não 3 convidados.
-      if (["ano", "anos", "mes", "meses", "paga", "pagar", "idade"].some((w) => tokens.includes(w))) return no;
-      // Número por extenso só em resposta curta ("trinta"): "quero falar com uma pessoa" não é 1 convidado.
-      // "35 crianças e 20 adultos" são 55 convidados.
-      const byAge = [...raw.matchAll(/(\d+)\s*(?:crian[cç]a|adulto)/gi)].map((m) => Number(m[1]));
-      if (byAge.length > 1) return { ok: true, value: byAge.reduce((a, b) => a + b, 0) };
-      // "23/01" é a data da festa, não 23 convidados.
-      const semData = raw.replace(DATE_IN_TEXT, " ");
-      const n = /\d/.test(semData) || tokens.length <= 3 ? firstNumber(semData) : null;
-      return n && n > 0 && n <= 2000 ? { ok: true, value: n } : no;
+      if (["paga", "pagar", "idade"].some((w) => tokens.includes(w))) return no;
+      const guests = parseGuests(raw);
+      return guests ? { ok: true, value: guests.total } : no;
+    }
+    case "guestsUnder4": {
+      if (unknown) return { ok: true, value: "não informado" };
+      if (["nenhum", "nenhuma", "zero", "ninguem", "nao tem"].some((w) => containsPhrase(tokens, w))) return { ok: true, value: "0" };
+      const n = firstNumber(raw.replace(/\b\d{1,2}\s*(anos?|aninhos?)\b/gi, " "));
+      return n !== null && n <= 2000 ? { ok: true, value: String(n) } : no;
     }
     case "time":
       if (unknown) return { ok: true, value: "a definir" };
@@ -193,7 +224,7 @@ export function leadDoneMessage(lead: PartyLeadData, packages: PartyPackage[] = 
   if (pkg) {
     return (
       `Prontinho${first ? `, ${first}` : ""}! 💛 Já passei o ${pkg.name} para a nossa equipe de festas.\n` +
-      "A gente vai falar com você aqui no WhatsApp para passar o orçamento e combinar a data. 🎉"
+      "A gente vai falar com você aqui no WhatsApp para passar a proposta e confirmar a disponibilidade da data. 🎉"
     );
   }
   return (

@@ -10,17 +10,17 @@ describe("splitIntoBubbles", () => {
   it("separa por --- e junta parágrafos curtos no mesmo balão", () => {
     expect(splitIntoBubbles("Oi! Tudo bem?\n---\nQue bom te ver 💛\n\nComo posso ajudar?")).toEqual([
       "Oi! Tudo bem?",
-      "Que bom te ver 💛\nComo posso ajudar?",
+      "Que bom te ver 💛\n\nComo posso ajudar?",
     ]);
   });
 
   it("parágrafos que não cabem juntos viram balões separados", () => {
-    const p = "x".repeat(100);
+    const p = "x".repeat(600);
     expect(splitIntoBubbles(`${p}\n\n${p}`)).toEqual([p, p]);
   });
 
-  it("nunca passa de 3 linhas", () => {
-    const bubbles = splitIntoBubbles("a\nb\nc\nd\ne");
+  it("respeita o limite de linhas pedido", () => {
+    const bubbles = splitIntoBubbles("a\nb\nc\nd\ne", 180, 3);
     expect(bubbles).toEqual(["a\nb\nc", "d\ne"]);
     for (const b of bubbles) expect(b.split("\n").length).toBeLessThanOrEqual(3);
   });

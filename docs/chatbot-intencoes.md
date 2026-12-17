@@ -133,7 +133,7 @@ de nome e telefone na coleta da festa não são gravadas. Nenhum id do cliente v
 
 ## Pacotes de festa (`knowledge/pacotes.json`)
 
-Cadastrados em 21/10/2026 a partir do PDF "Orçamentos de Festas" (After School, Classic e Experience).
+Cadastrados em 21/10/2026 a partir do PDF "Orçamentos de Festas" (After School, hoje Zind Pocket, Classic e Experience).
 O PDF não traz valores, então `price` está `null`: o bot não fala valor e diz que o orçamento é com a organizadora.
 O resto do PDF (o que toda festa inclui, espaços, extras e política de convidados) está em `knowledge/festas.md`.
 

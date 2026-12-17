@@ -187,10 +187,10 @@ export function createClaudeAgent(opts: ClaudeAgentOptions): AgentRunner {
     for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
       const response = await opts.client.beta.messages.create({
         model: opts.model,
-        max_tokens: opts.maxTokens ?? 600,
-        // O Haiku (mais barato) não aceita effort nem fallbacks.
+        max_tokens: opts.maxTokens ?? 1500,
+        // O Haiku não aceita fallbacks, e o 4.5 também não aceita effort.
         ...(isHaiku(opts.model)
-          ? {}
+          ? opts.model.startsWith("claude-haiku-4-5") ? {} : { output_config: { effort: opts.effort } }
           : {
               betas: ["server-side-fallback-2026-07-01"],
               fallbacks: "default" as const,
