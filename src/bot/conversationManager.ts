@@ -29,6 +29,7 @@ import { contentTokens } from "./utils/stopwords.js";
 const YES = ["sim", "quero", "pode", "claro", "isso", "bora", "aham", "uhum", "com certeza", "por favor", "pode ser", "manda", "gostaria", "tenho interesse", "vamos", "ok", "quero sim", "opa"];
 const NO = ["nao", "agora nao", "depois", "so isso", "por enquanto nao", "nao precisa", "obrigado", "obrigada"];
 const BOOKING_VERBS = /\b(quero|queria|gostaria de|vou|posso|como faco para|da para|tem como) (fechar|contratar|reservar|agendar|marcar)\b/;
+const RESERVE_A_TIME = /\b(reserva|reservar|agendar|marcar)( \S+){0,2} (horario|hora|visita)\b/;
 const AVAILABILITY = ["data disponivel", "tem data", "disponibilidade", "tem vaga", "esta livre"];
 const PARTY_WORDS = ["festa", "festinha", "aniversario", "evento", "salao", "lounge", "espaco", "pacote", "comemorar"];
 /** Palavras que deixam claro que o assunto é festa (sem "aniversario", que também é a visita do aniversariante). */
@@ -205,6 +206,15 @@ export function handleMessage(text: string, previous: BotState | null, o: BotOpt
   if (pending?.type === "clarify") {
     const chosen = resolveClarify(pending.options, c);
     if (chosen) return answer(chosen, c.scores.find((s) => s.intent === chosen)?.score ?? 0);
+    // "isso" para "é A ou B?" não escolhe nenhum: responde os dois (parque) ou pergunta de novo (parque ou festa).
+    if (saidYes) {
+      const [a, b] = pending.options as [IntentId, IntentId];
+      if ((intentById.get(a)!.scope === "festa") !== (intentById.get(b)!.scope === "festa")) {
+        state.pending = pending;
+        return turn({ reply: clarifyQuestion([a, b]), intent: null });
+      }
+      return answerBoth(a, b, 0);
+    }
   }
   if (pending?.type === "packageList" && saidYes) return startLead(text);
   // "Quer que eu já anote?" → "30": já é o número de convidados.
@@ -244,14 +254,13 @@ export function handleMessage(text: string, previous: BotState | null, o: BotOpt
     return answer("PRECO_PARQUE", SCORE.keyword);
   }
 
+  // "quero reservar um horário": o assunto é a reserva, não o horário de funcionamento.
+  if (state.topic !== "festa" && RESERVE_A_TIME.test(tokens.join(" "))) return answer("RESERVA_PARQUE", SCORE.keyword);
+
   // 5. Classificação por score.
   // Duas perguntas numa mensagem só ("qual o horário e o valor?"): responde as duas, na versão curta.
   if (c.best && c.second && state.topic !== "festa" && isTwoQuestions(text, c)) {
-    const first = answer(c.best.intent, c.best.score, true);
-    const secondId = c.second.intent;
-    const second = renderIntent(intentById.get(secondId)!, { short: true, partyFlow: o.partyFlow, whatsappLink: o.whatsappLink, packages: o.packages });
-    remember(secondId);
-    return { ...first, reply: `${first.reply}\n\n${second}` };
+    return answerBoth(c.best.intent, c.second.intent, c.best.score);
   }
   if (c.ambiguous && c.best && c.second) {
     // A própria mensagem já diz se é festa ou parque ("na festa, bebê paga?").
@@ -280,6 +289,14 @@ export function handleMessage(text: string, previous: BotState | null, o: BotOpt
     state.fallbackCount = 0;
     for (const covered of [id, ...(intent.covers ?? [])]) if (!state.answered.includes(covered)) state.answered.push(covered);
     if (intent.scope !== "geral") state.topic = intent.scope;
+  }
+
+  /** Responde dois assuntos na mesma mensagem, na versão curta. */
+  function answerBoth(firstId: IntentId, secondId: IntentId, score: number): BotTurn {
+    const first = answer(firstId, score, true);
+    const second = renderIntent(intentById.get(secondId)!, { short: true, partyFlow: o.partyFlow, whatsappLink: o.whatsappLink, packages: o.packages });
+    remember(secondId);
+    return { ...first, reply: `${first.reply}\n\n${second}` };
   }
 
   function answer(id: IntentId, score: number, forceShort = false): BotTurn {
