@@ -103,7 +103,8 @@ export function firstNumber(raw: string): number | null {
 }
 
 /** Data escrita em número: "23/01", "dia 23", "dia 23/01/2027". */
-export const DATE_IN_TEXT = /\bdia \d{1,2}(\/\d{1,2})?(\/\d{2,4})?|\b\d{1,2}\/\d{1,2}(\/\d{2,4})?/i;
+export const DATE_IN_TEXT =
+  /\b(dia )?\d{1,2} de (janeiro|fevereiro|mar[cç]o|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\b|\bdia \d{1,2}(\/\d{1,2})?(\/\d{2,4})?|\b\d{1,2}\/\d{1,2}(\/\d{2,4})?/i;
 
 /** "meu nome é", "pode me chamar de"... antes do nome. */
 export const NAME_PREFIX =
@@ -127,6 +128,9 @@ export function parseField(field: PartyLeadField, raw: string, tokens: string[])
       // "minha filha de 3 anos paga" é pergunta de idade, não 3 convidados.
       if (["ano", "anos", "mes", "meses", "paga", "pagar", "idade"].some((w) => tokens.includes(w))) return no;
       // Número por extenso só em resposta curta ("trinta"): "quero falar com uma pessoa" não é 1 convidado.
+      // "35 crianças e 20 adultos" são 55 convidados.
+      const byAge = [...raw.matchAll(/(\d+)\s*(?:crian[cç]a|adulto)/gi)].map((m) => Number(m[1]));
+      if (byAge.length > 1) return { ok: true, value: byAge.reduce((a, b) => a + b, 0) };
       // "23/01" é a data da festa, não 23 convidados.
       const semData = raw.replace(DATE_IN_TEXT, " ");
       const n = /\d/.test(semData) || tokens.length <= 3 ? firstNumber(semData) : null;

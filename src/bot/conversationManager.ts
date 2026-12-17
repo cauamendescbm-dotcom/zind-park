@@ -22,6 +22,7 @@ import {
   spaceNote,
 } from "./partyLead.js";
 import { render, renderIntent } from "./responseGenerator.js";
+import { teamOnly } from "./teamOnly.js";
 import { emptyBotState, type BotOptions, type BotState, type BotTurn, type IntentId, type PartyLeadField } from "./types.js";
 import { contentTokens } from "./utils/stopwords.js";
 
@@ -150,6 +151,25 @@ export function handleMessage(text: string, previous: BotState | null, o: BotOpt
     return turn({ reply: holiday, intent: "HORARIO_FUNCIONAMENTO" });
   }
 
+  // Reclamação, cancelamento ou assunto que a Zind não informou: vai para a equipe, sem chute.
+  const aboutParty = state.topic === "festa" || has(tokens, PARTY_WORDS);
+  const team = teamOnly(text, aboutParty);
+  if (team === "person") return answer("FALAR_COM_HUMANO", SCORE.keyword);
+  if (team === "info") return o.deferUnknownToAgent ? defer() : answer("INFO_INDISPONIVEL", SCORE.keyword);
+
+  // Mais gente do que o maior pacote comporta: não promete, a equipe confirma.
+  const people = aboutParty && o.partyFlow && o.packages.length ? Number(text.match(/(\d{2,4})\s*(pessoas|convidados)/i)?.[1] ?? 0) : 0;
+  const maxGuests = Math.max(0, ...o.packages.map((p) => p.guests));
+  if (people > maxGuests && maxGuests > 0) {
+    state.topic = "festa";
+    return turn({
+      reply: replies.partyTooBig(maxGuests, people),
+      intent: "FESTAS_EVENTOS",
+      needsHuman: true,
+      humanReason: `Festa para ${people} pessoas, acima dos pacotes (até ${maxGuests}). Mensagem do cliente: "${text}"`,
+    });
+  }
+
   // 2. Quer fechar/reservar uma festa: coleta os dados para a equipe de festas (vale também logo depois do menu 1/2).
   if (o.partyFlow && isBookingRequest(tokens, state)) {
     if (state.leadStatus === "done") return turn({ reply: replies.partyAlreadyHandedOff, intent: "FESTAS_EVENTOS" });
@@ -173,6 +193,14 @@ export function handleMessage(text: string, previous: BotState | null, o: BotOpt
       state.topic = "festa";
       return turn({ reply: replies.partyDoubt, intent: "FESTAS_EVENTOS" });
     }
+    // Já respondeu com a data ou com os convidados: começa a anotar a festa.
+    const guestsHere = /\d\s*(pessoas|convidados|crian[cç]as)/i.test(text) ? parseField("guests", text, tokens) : null;
+    if (!text.includes("?") && o.partyFlow && (DATE_IN_TEXT.test(text) || guestsHere?.ok)) {
+      if (guestsHere?.ok) state.lead.guests = guestsHere.value as number;
+      return startLead(text);
+    }
+    // "3" não é opção do menu: mostra os 3 pacotes numerados.
+    if (tokens.length === 1 && /^\d$/.test(tokens[0])) return answer("PACOTES_FESTA", 0);
   }
   if (pending?.type === "clarify") {
     const chosen = resolveClarify(pending.options, c);
@@ -323,7 +351,7 @@ export function handleMessage(text: string, previous: BotState | null, o: BotOpt
     state.topic = "festa";
     state.lastIntent = "FESTAS_EVENTOS";
     // "quero fazer dia 20/11": já guarda a data.
-    const dateMatch = raw.match(/\bdia \d{1,2}(\/\d{1,2})?|\b\d{1,2}\/\d{1,2}(\/\d{2,4})?/i);
+    const dateMatch = raw.match(DATE_IN_TEXT);
     if (dateMatch && state.lead.date === undefined) state.lead.date = dateMatch[0];
     // "quero o classic": já guarda o pacote.
     const pkg = findPackage(classifier.classify(raw).tokens, o.packages);

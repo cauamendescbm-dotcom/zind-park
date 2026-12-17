@@ -6,7 +6,7 @@ export const conversationIntents: Intent[] = [
     id: "SAUDACAO",
     name: "saudação",
     description: "Oi, bom dia etc. Só vale quando não há outra pergunta junto.",
-    keywords: ["oi", "ola", "bom dia", "boa tarde", "boa noite", "e ai", "eai", "opa", "hello", "tudo bem", "oi tudo bem"],
+    keywords: ["oi", "ola", "alguem ai", "bom diaa", "boa tardee", "boa noitee", "bom dia", "boa tarde", "boa noite", "e ai", "eai", "opa", "hello", "tudo bem", "oi tudo bem"],
     synonyms: ["saudacao"],
     examples: ["oi tudo bem?", "boa tarde!", "ola, bom dia"],
     priority: 1,
