@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
-import { parseWhatsAppStatuses, parseWhatsAppWebhook, verifyMetaSignature, WhatsAppClient } from "../src/channels/whatsapp.js";
+import { brazilianMobileVariant, parseWhatsAppStatuses, parseWhatsAppWebhook, verifyMetaSignature, WhatsAppClient } from "../src/channels/whatsapp.js";
 
 const payload = {
   object: "whatsapp_business_account",
@@ -86,5 +86,35 @@ describe("WhatsAppClient", () => {
     expect(JSON.parse(init.body as string)).toMatchObject({ messaging_product: "whatsapp", to: "5541", type: "text" });
     const typing = JSON.parse((fetchFn.mock.calls[1] as unknown as [string, RequestInit])[1].body as string);
     expect(typing).toMatchObject({ status: "read", message_id: "wamid.1", typing_indicator: { type: "text" } });
+  });
+});
+
+describe("nono dígito (celular brasileiro)", () => {
+  const apiError = (code: number) => new Response(JSON.stringify({ error: { code, message: "erro" } }), { status: 400 });
+  const sent = () => new Response(JSON.stringify({ messages: [{ id: "wamid.out" }] }));
+  const recipients = (fetchFn: ReturnType<typeof vi.fn>) => fetchFn.mock.calls.map((c) => JSON.parse(c[1].body).to);
+  const client = (fetchFn: ReturnType<typeof vi.fn>) =>
+    new WhatsAppClient({ token: "t", phoneNumberId: "1", apiVersion: "v23.0", fetchFn: fetchFn as unknown as typeof fetch });
+
+  it("troca entre as duas formas do mesmo celular", () => {
+    expect(brazilianMobileVariant("554788887777")).toBe("5547988887777");
+    expect(brazilianMobileVariant("5547988887777")).toBe("554788887777");
+  });
+
+  it("não mexe em telefone fixo nem em número de fora", () => {
+    expect(brazilianMobileVariant("554733334444")).toBeNull();
+    expect(brazilianMobileVariant("15551234567")).toBeNull();
+  });
+
+  it("tenta com o 9 quando o número não está na lista de teste", async () => {
+    const fetchFn = vi.fn().mockResolvedValueOnce(apiError(131030)).mockResolvedValueOnce(sent());
+    expect(await client(fetchFn).sendText("554788887777", "Oi")).toBe("wamid.out");
+    expect(recipients(fetchFn)).toEqual(["554788887777", "5547988887777"]);
+  });
+
+  it("não tenta de novo em outros erros", async () => {
+    const fetchFn = vi.fn().mockResolvedValueOnce(apiError(190));
+    await expect(client(fetchFn).sendText("554788887777", "Oi")).rejects.toThrow();
+    expect(recipients(fetchFn)).toEqual(["554788887777"]);
   });
 });

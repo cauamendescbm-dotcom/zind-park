@@ -14,6 +14,27 @@ export interface WhatsAppOptions {
   retry?: RetryOptions;
 }
 
+/** "Destinatário fora da lista de permissão": só acontece com o número de teste da Meta. */
+const NOT_IN_ALLOWED_LIST = 131030;
+
+class WhatsAppApiError extends Error {
+  constructor(message: string, readonly code: number | undefined) {
+    super(message);
+  }
+}
+
+/**
+ * O mesmo celular brasileiro com e sem o nono dígito (554788887777 <-> 5547988887777).
+ * O WhatsApp entrega muitos números sem o 9, e a lista do número de teste guarda com o 9.
+ * Devolve null para telefone fixo e para número de outro país.
+ */
+export function brazilianMobileVariant(phone: string): string | null {
+  const without9 = /^(55\d{2})([6-9]\d{7})$/.exec(phone);
+  if (without9) return `${without9[1]}9${without9[2]}`;
+  const with9 = /^(55\d{2})9([6-9]\d{7})$/.exec(phone);
+  return with9 ? `${with9[1]}${with9[2]}` : null;
+}
+
 /** Cliente da WhatsApp Business Cloud API (oficial da Meta). */
 export class WhatsAppClient implements ChannelAdapter {
   readonly channel = "whatsapp" as const;
@@ -47,9 +68,20 @@ export class WhatsAppClient implements ChannelAdapter {
     const json = await res.json().catch(() => ({}));
     if (!res.ok) {
       const hint = describeMetaError(json?.error);
-      throw new Error(`WhatsApp API ${res.status}${hint ? ` (${hint})` : ""}: ${JSON.stringify(json)}`);
+      throw new WhatsAppApiError(`WhatsApp API ${res.status}${hint ? ` (${hint})` : ""}: ${JSON.stringify(json)}`, json?.error?.code);
     }
     return json;
+  }
+
+  /** Envia a mensagem; se o número de teste não achar o destinatário na lista, tenta com (ou sem) o nono dígito. */
+  private async postMessage(to: string, body: Record<string, unknown>): Promise<any> {
+    try {
+      return await this.post({ ...body, to });
+    } catch (err) {
+      const variant = brazilianMobileVariant(to);
+      if (!variant || !(err instanceof WhatsAppApiError) || err.code !== NOT_IN_ALLOWED_LIST) throw err;
+      return await this.post({ ...body, to: variant });
+    }
   }
 
   async showTyping(_to: string, lastInboundId: string | null) {
@@ -64,9 +96,8 @@ export class WhatsAppClient implements ChannelAdapter {
   }
 
   async sendText(to: string, text: string) {
-    const json = await this.post({
+    const json = await this.postMessage(to, {
       recipient_type: "individual",
-      to,
       type: "text",
       text: { body: text, preview_url: false },
     });
@@ -82,8 +113,7 @@ export class WhatsAppClient implements ChannelAdapter {
     if (bodyParams.length) {
       components.push({ type: "body", parameters: bodyParams.map((t) => ({ type: "text", text: t })) });
     }
-    const json = await this.post({
-      to,
+    const json = await this.postMessage(to, {
       type: "template",
       template: { name, language: { code: lang }, components },
     });
