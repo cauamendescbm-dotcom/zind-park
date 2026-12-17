@@ -8,6 +8,8 @@ import { z } from "zod";
 export const partyPackageSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
+  /** Outros nomes que o cliente pode usar (ex.: o nome antigo do pacote). */
+  aliases: z.array(z.string()).optional(),
   price: z.number().positive().nullable().default(null),
   description: z.string().default(""),
   includedFood: z.array(z.string()).default([]),
@@ -40,7 +42,13 @@ export function describePackages(packages: PartyPackage[]): string {
   const budget = packages.some((p) => p.price == null)
     ? "\n\nO orçamento a nossa equipe de festas te passa certinho, de acordo com a sua festa. 💛"
     : "";
-  return `Temos ${packages.length} opções de pacotes:\n\n${lines.join("\n")}${budget}\n\nQual deles você quer conhecer melhor? É só me dizer o número 😊`;
+  return (
+    `Trabalhamos com ${packages.length} opções incríveis para cada estilo de comemoração:\n\n${lines.join("\n")}${budget}\n\n` +
+    "📌 Sobre os convidados:\n" +
+    "🍼 Bebês de 0 a 11 meses não pagam e são nossos convidados de honra!\n" +
+    "🧸 Crianças de 1 a 5 anos precisam de 1 adulto responsável acompanhando na área de brinquedos, por segurança.\n\n" +
+    "Qual deles você quer conhecer melhor? É só me dizer o número ou o nome 😊"
+  );
 }
 
 /** Detalhes de um pacote (quando o cliente pergunta por um específico). */

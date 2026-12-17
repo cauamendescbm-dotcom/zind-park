@@ -42,9 +42,9 @@ export const partyIntents: Intent[] = [
       "Até {{loungeMax}} pessoas.\n" +
       "Um ambiente reservado dentro do parque, descontraído e pertinho de onde a brincadeira acontece. Perfeito para quem quer focar em muita diversão e ter um ponto de apoio delicioso!\n\n" +
       "✨ SALÃO VIP — 2º ANDAR\n" +
-      "Espaço privativo com parede inteira de vidro e visão panorâmica do parque.\n" +
+      "Espaço privativo com parede inteira de vidro e visão panorâmica do parque!\n" +
       "Conta com certo isolamento acústico para música própria, banheiros privativos masculino e feminino e copa de suporte.\n" +
-      "Assim, os adultos relaxam com conforto enquanto acompanham as crianças de qualquer ponto!\n\n" +
+      "Assim, os adultos relaxam com conforto enquanto acompanham as crianças de qualquer ponto!\n---\n" +
       "Todas as nossas festas incluem:\n" +
       "• 3h de parque liberadas para todos os convidados 🛝\n" +
       "• Convite digital personalizado 💌\n" +
@@ -52,10 +52,7 @@ export const partyIntents: Intent[] = [
       "• Recepcionista e entrada com pulseira exclusiva 🎟️\n" +
       "• Open Bar não alcoólico: água, sucos premium, Coca-Cola e Guaraná 🥤\n" +
       "• Serviço premium em copos de vidro e louças 🍽️\n\n" +
-      "Quer conhecer nossos 3 pacotes de comida e decoração para escolher o ideal?\n" +
-      "Digite:\n" +
-      "1 — Quero conhecer os pacotes\n" +
-      "2 — Tenho uma dúvida sobre a festa",
+      "Quer conhecer nossos 3 pacotes de comida e decoração para escolher o ideal? É só responder: quero ver os pacotes 😊",
     /** Instagram: as festas são atendidas no WhatsApp. */
     responseWithoutPartyFlow:
       "Claro que sim! 🎉\n" +

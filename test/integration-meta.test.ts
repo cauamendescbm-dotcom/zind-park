@@ -57,9 +57,9 @@ describe("variáveis de ambiente com os nomes curtos", () => {
 
   it("custo: Haiku, 10 mensagens de histórico e resposta limitada por padrão", () => {
     const c = loadConfig({});
-    expect(c.CLAUDE_MODEL).toBe("claude-haiku-4-5-20251001");
+    expect(c.CLAUDE_MODEL).toBe("claude-haiku-5-5");
     expect(c.AI_HISTORY_LIMIT).toBe(10);
-    expect(c.AI_MAX_TOKENS).toBeLessThanOrEqual(1000);
+    expect(c.AI_MAX_TOKENS).toBeLessThanOrEqual(1500);
   });
 
   it("números da equipe", () => {
@@ -151,18 +151,18 @@ describe("custo da IA", () => {
     ];
     const requests: any[] = [];
     const client = { beta: { messages: { create: async (r: any) => (requests.push(r), responses.shift()) } } } as any;
-    const agent = createClaudeAgent({ client, model: "claude-haiku-4-5-20251001", effort: "low", systemPrompt: "s", tools: buildTools([]), maxTokens: 400 });
+    const agent = createClaudeAgent({ client, model: "claude-haiku-5-5", effort: "low", systemPrompt: "s", tools: buildTools([]), maxTokens: 400 });
     const { store, say } = setup(agent);
     await say("vocês têm estacionamento coberto pra van?");
 
     expect(requests.every((r) => r.max_tokens === 400)).toBe(true);
     expect(store.aiUsage).toHaveLength(1);
     expect(store.aiUsage[0]).toMatchObject({
-      channel: "whatsapp", model: "claude-haiku-4-5-20251001",
+      channel: "whatsapp", model: "claude-haiku-5-5",
       inputTokens: 250, outputTokens: 50, cacheReadTokens: 6000, calls: 2,
     });
     // Haiku: US$ 1/M entrada, 5/M saída, 0,10/M leitura de cache
-    expect(store.aiUsage[0].costUsd).toBeCloseTo((250 * 1 + 50 * 5 + 6000 * 0.1) / 1e6, 9);
+    expect(store.aiUsage[0].costUsd).toBeCloseTo((250 * 0.1 + 50 * 0.5 + 6000 * 0.01) / 1e6, 9);
   });
 
   it("modelo fora da tabela de preços fica sem custo estimado", () => {

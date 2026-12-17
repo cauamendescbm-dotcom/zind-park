@@ -61,11 +61,10 @@ function setup(opts: { mode?: BotSettings["mode"]; agent?: AgentRunner; channel?
 }
 
 describe("motor + chatbot de intenções (modo intents, sem IA)", () => {
-  it("responde a pergunta com a resposta oficial, em balões de até 3 linhas", async () => {
+  it("responde a pergunta com a resposta oficial, inteira num balão só (cada balão é cobrado)", async () => {
     const { channel, say, store } = setup();
     await say("Como funciona o parque?");
-    expect(channel.sent.length).toBeGreaterThan(1);
-    for (const b of channel.sent) expect(b.split("\n").length).toBeLessThanOrEqual(3);
+    expect(channel.sent).toHaveLength(1);
     expect(channel.sent.join("\n")).toContain("R$ 80,00 por hora");
     const conv = [...store.conversations.values()][0];
     expect((conv.botState as any).lastIntent).toBe("COMO_FUNCIONA");
@@ -112,7 +111,7 @@ describe("motor + chatbot de intenções (modo intents, sem IA)", () => {
       await engine.receive({ channel: "whatsapp", from: "55", name: null, text: t, externalId: `x${i}`, timestamp: new Date() });
     }
     await engine.idle();
-    expect(channel.sent.join("\n")).toContain("terça a sexta");
+    expect(channel.sent.join("\n")).toContain("Terça a sexta");
     expect(channel.sent.join("\n")).not.toContain("como posso te ajudar");
   });
 
@@ -147,7 +146,7 @@ describe("modo híbrido", () => {
         return "Resposta da IA 💛";
       },
     });
-    expect(await say("que horas abre?")).toContain("terça a sexta");
+    expect(await say("que horas abre?")).toContain("Terça a sexta");
     expect(asked).toHaveLength(0);
     expect(await say("vocês fazem tatuagem?")).toBe("Resposta da IA 💛");
     expect(asked).toEqual(["vocês fazem tatuagem?"]);

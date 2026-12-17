@@ -19,10 +19,10 @@ const schema = z.object({
 
   // Claude
   // Haiku: o modelo mais barato. As respostas fixas do chatbot não gastam IA nenhuma.
-  CLAUDE_MODEL: z.string().default("claude-haiku-4-5-20251001"),
+  CLAUDE_MODEL: z.string().default("claude-haiku-5-5"),
   // Quantas mensagens do histórico vão para a IA e o tamanho máximo da resposta (custo).
   AI_HISTORY_LIMIT: z.coerce.number().int().min(1).default(10),
-  AI_MAX_TOKENS: z.coerce.number().int().min(100).default(600),
+  AI_MAX_TOKENS: z.coerce.number().int().min(100).default(1500),
   CLAUDE_EFFORT: z.enum(["low", "medium", "high", "xhigh", "max"]).default("low"),
 
   // Persona

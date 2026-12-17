@@ -14,12 +14,14 @@ export const REQUIRED_FIELDS: { key: keyof PartyData; label: string }[] = [
   { key: "theme", label: "tema" },
 ];
 
-/** Com os pacotes cadastrados, a festa é só pacote, convidados, nome e contato (o resto a organizadora combina). */
+/** Com os pacotes cadastrados, a Zind pediu: data, convidados, tema e pacote (nome e contato vêm do WhatsApp). */
 export const REQUIRED_WITH_PACKAGES: { key: keyof PartyData; label: string }[] = [
   { key: "customerName", label: "nome" },
   { key: "customerContact", label: "contato" },
-  { key: "packageId", label: "pacote" },
+  { key: "desiredDate", label: "data desejada" },
   { key: "guests", label: "número de convidados" },
+  { key: "theme", label: "tema" },
+  { key: "packageId", label: "pacote" },
 ];
 
 export function missingFields(lead: PartyData | null, hasPackages = false): string[] {
@@ -27,10 +29,14 @@ export function missingFields(lead: PartyData | null, hasPackages = false): stri
   return required.filter((f) => !lead || lead[f.key] === null || lead[f.key] === undefined || lead[f.key] === "").map((f) => f.label);
 }
 
+/** "30 (menores de 4 anos: 5)": a Zind pediu os convidados separados por idade. */
+const guestsText = (guests: number | null, under4?: string) =>
+  under4 === undefined ? show(guests) : `${show(guests)} (${/^\d+$/.test(under4) ? `menores de 4 anos: ${under4}` : under4})`;
+
 const show = (v: string | number | null | undefined) => (v === null || v === undefined || v === "" ? "não informado" : String(v));
 
 /** Mensagem que a organizadora recebe quando uma festa é repassada. */
-export function formatLeadForOrganizer(lead: Lead, pkg: PartyPackage | undefined, channelLabel: string): string {
+export function formatLeadForOrganizer(lead: Lead, pkg: PartyPackage | undefined, channelLabel: string, under4?: string): string {
   const lines = [
     "🎉 Novo lead de festa (Zind)",
     "",
@@ -39,7 +45,7 @@ export function formatLeadForOrganizer(lead: Lead, pkg: PartyPackage | undefined
     `Data desejada: ${show(lead.desiredDate)}`,
     `Horário: ${show(lead.desiredTime)}`,
     `Aniversariante: ${show(lead.birthdayAge)}`,
-    `Convidados: ${show(lead.guests)}`,
+    `Convidados: ${guestsText(lead.guests, under4)}`,
     `Espaço: ${show(lead.space)}`,
     `Tema: ${show(lead.theme)}`,
   ];
@@ -51,14 +57,14 @@ export function formatLeadForOrganizer(lead: Lead, pkg: PartyPackage | undefined
 }
 
 /** Parâmetros na ordem do template `novo_lead_festa` (ver docs/templates-meta.md). */
-export function leadTemplateParams(lead: Lead, pkg: PartyPackage | undefined): string[] {
+export function leadTemplateParams(lead: Lead, pkg: PartyPackage | undefined, under4?: string): string[] {
   return [
     show(lead.customerName),
     show(lead.customerContact),
     show(lead.desiredDate),
     show(lead.desiredTime),
     show(lead.birthdayAge),
-    show(lead.guests),
+    guestsText(lead.guests, under4),
     show(lead.space),
     show(lead.theme),
     pkg ? `${pkg.name} (${formatPrice(pkg.price)})` : "a definir",

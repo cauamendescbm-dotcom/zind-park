@@ -1,16 +1,16 @@
 /**
  * Regras de humanização que ficam no código (e não no modelo), para serem garantidas:
- * - no máximo 3 linhas por balão, juntando parágrafos curtos para mandar menos balões
- *   (cada balão no WhatsApp é cobrado como uma mensagem);
+ * - respostas inteiras no mesmo balão, com os parágrafos separados: cada balão no WhatsApp é cobrado
+ *   como uma mensagem (desde 01/10/2026, acima de 1.000 por mês). Só o texto muito longo é dividido;
  * - tempo de "digitando" proporcional ao texto;
  * - errinho de digitação ocasional, corrigido no balão seguinte, nunca em dado importante.
  */
 
 export type Rng = () => number;
 
-/** Cerca de 3 linhas na tela do celular. */
-export const MAX_CHARS_PER_BUBBLE = 180;
-export const MAX_LINES_PER_BUBBLE = 3;
+/** O WhatsApp esconde o fim de mensagens muito longas atrás do "Ler mais". */
+export const MAX_CHARS_PER_BUBBLE = 900;
+export const MAX_LINES_PER_BUBBLE = 24;
 
 export function splitIntoBubbles(
   text: string,
@@ -26,10 +26,11 @@ export function splitIntoBubbles(
 
   const bubbles: string[] = [];
   for (const chunk of chunks) {
-    const lines = chunk.split("\n").map((l) => l.trim()).filter(Boolean);
+    const lines = chunk.replace(/\n\s*\n+/g, "\n\n").split("\n").map((l) => l.trim());
     let current: string[] = [];
     const flush = () => {
-      if (current.length) bubbles.push(current.join("\n"));
+      const bubble = current.join("\n").trim();
+      if (bubble) bubbles.push(bubble);
       current = [];
     };
     for (const line of lines) {
