@@ -1,5 +1,6 @@
 import { renderTemplate } from "./data/parkConfig.js";
-import { describePackages, type PartyPackage } from "./data/partyPackages.js";
+import type { PartyPackage } from "./data/partyPackages.js";
+import { replies } from "./data/faq.js";
 import type { Intent } from "./types.js";
 
 export interface RenderOptions {
@@ -14,7 +15,7 @@ export interface RenderOptions {
 export function renderIntent(intent: Intent, o: RenderOptions): string {
   const vars = { linkWhatsapp: o.whatsappLink };
   if (intent.id === "PACOTES_FESTA" && o.packages.length && o.partyFlow) {
-    return describePackages(o.packages);
+    return replies.packagesWithTeam;
   }
   let template = intent.response;
   if (!o.partyFlow && intent.responseWithoutPartyFlow) template = intent.responseWithoutPartyFlow;

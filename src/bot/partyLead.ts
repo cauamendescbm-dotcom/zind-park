@@ -18,7 +18,7 @@ const QUESTIONS: Record<Exclude<PartyLeadField, "package">, string> = {
   guests: "Qual a estimativa de convidados? Me conta quantos têm menos de 4 anos e quantos têm 4 anos ou mais 😊",
   guestsUnder4: "E desses convidados, quantos têm menos de 4 anos?",
   time: "E qual horário vocês preferem para a festa?",
-  birthdayAge: "Quantos anos o aniversariante vai fazer? 🎂",
+  birthdayAge: "É aniversário? Quantos anos o aniversariante vai fazer? 🎂",
   space: `Qual espaço combina mais com vocês: o ${parkConfig.partySpaces.lounge.name} (até ${parkConfig.partySpaces.lounge.maxPeople} pessoas) ou o Salão VIP, no 2º andar?`,
   theme: "Qual o tema que o aniversariante gostaria? 🎈",
   name: "Para eu passar tudo para a nossa equipe de festas, qual é o seu nome?",
@@ -47,12 +47,12 @@ const CANCEL = ["desisti", "deixa para la", "nao quero mais", "esquece", "outra 
 type LeadOptions = Pick<BotOptions, "phoneKnown" | "packages">;
 
 /**
- * Com os pacotes cadastrados, a Zind pediu 4 dados obrigatórios (17/12/2026): data, convidados por faixa
- * de idade, tema e pacote. O nome e o contato vêm do WhatsApp; o resto a equipe de festas combina.
+ * Com os pacotes cadastrados: data, convidados por faixa de idade, aniversariante e tema (pedido da Zind,
+ * 17/12/2026). Pacote e valores a equipe de festas apresenta (Cauã, 18/12/2026). O nome e o contato vêm do WhatsApp.
  */
 export function fieldOrder(o: LeadOptions): PartyLeadField[] {
   const order: PartyLeadField[] = o.packages.length
-    ? ["date", "guests", "guestsUnder4", "theme", "package"]
+    ? ["date", "guests", "guestsUnder4", "birthdayAge", "theme"]
     : ["date", "guests", "time", "birthdayAge", "space", "theme", "name"];
   return o.phoneKnown ? order : [...order, "phone"];
 }
@@ -223,13 +223,13 @@ export function leadDoneMessage(lead: PartyLeadData, packages: PartyPackage[] = 
   const pkg = packages.find((p) => p.id === lead.package);
   if (pkg) {
     return (
-      `Prontinho${first ? `, ${first}` : ""}! 💛 Já passei o ${pkg.name} para a nossa equipe de festas.\n` +
-      "A gente vai falar com você aqui no WhatsApp para passar a proposta e confirmar a disponibilidade da data. 🎉"
+      `Prontinho${first ? `, ${first}` : ""}! 💛 Já passei tudo para a nossa equipe de festas, junto com o ${pkg.name}.\n` +
+      "A gente vai falar com você aqui no WhatsApp para apresentar os pacotes e valores e confirmar a disponibilidade da data. 🎉"
     );
   }
   return (
     `Prontinho${first ? `, ${first}` : ""}! 💛 Já passei tudo para a nossa equipe de festas.\n` +
-    "A gente vai falar com você para apresentar os pacotes e confirmar a disponibilidade da data. 🎉"
+    "A gente vai falar com você aqui no WhatsApp para apresentar os pacotes e valores e confirmar a disponibilidade da data. 🎉"
   );
 }
 

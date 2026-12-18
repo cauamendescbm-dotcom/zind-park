@@ -52,7 +52,8 @@ export const partyIntents: Intent[] = [
       "• Recepcionista e entrada com pulseira exclusiva 🎟️\n" +
       "• Open Bar não alcoólico: água, sucos premium, Coca-Cola e Guaraná 🥤\n" +
       "• Serviço premium em copos de vidro e louças 🍽️\n\n" +
-      "Quer conhecer nossos 3 pacotes de comida e decoração para escolher o ideal? É só responder: quero ver os pacotes 😊",
+      "Temos 3 pacotes de comida e decoração, e a nossa equipe de festas te apresenta cada um, com os valores.\n" +
+      "Quer que eu já anote os dados da sua festa para a equipe? É só responder sim 😊",
     /** Instagram: as festas são atendidas no WhatsApp. */
     responseWithoutPartyFlow:
       "Claro que sim! 🎉\n" +

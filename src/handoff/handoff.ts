@@ -14,14 +14,13 @@ export const REQUIRED_FIELDS: { key: keyof PartyData; label: string }[] = [
   { key: "theme", label: "tema" },
 ];
 
-/** Com os pacotes cadastrados, a Zind pediu: data, convidados, tema e pacote (nome e contato vêm do WhatsApp). */
+/** Com os pacotes cadastrados: data, convidados e tema (pacote e valores a equipe de festas apresenta). */
 export const REQUIRED_WITH_PACKAGES: { key: keyof PartyData; label: string }[] = [
   { key: "customerName", label: "nome" },
   { key: "customerContact", label: "contato" },
   { key: "desiredDate", label: "data desejada" },
   { key: "guests", label: "número de convidados" },
   { key: "theme", label: "tema" },
-  { key: "packageId", label: "pacote" },
 ];
 
 export function missingFields(lead: PartyData | null, hasPackages = false): string[] {
@@ -43,10 +42,11 @@ export function formatLeadForOrganizer(lead: Lead, pkg: PartyPackage | undefined
     `Cliente: ${show(lead.customerName)}`,
     `Contato: ${show(lead.customerContact)}`,
     `Data desejada: ${show(lead.desiredDate)}`,
-    `Horário: ${show(lead.desiredTime)}`,
+    // Horário e espaço a equipe combina com o cliente: só aparecem se ele já tiver dito.
+    ...(lead.desiredTime ? [`Horário: ${lead.desiredTime}`] : []),
     `Aniversariante: ${show(lead.birthdayAge)}`,
     `Convidados: ${guestsText(lead.guests, under4)}`,
-    `Espaço: ${show(lead.space)}`,
+    ...(lead.space ? [`Espaço: ${lead.space}`] : []),
     `Tema: ${show(lead.theme)}`,
   ];
   if (pkg || lead.packageId) {
