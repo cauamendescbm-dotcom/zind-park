@@ -46,7 +46,7 @@ const WEEKEND_WORDS = ["fim", "final", "semana", "sabado", "domingo", "segunda",
 
 /** Passos da festa que continuam valendo depois de uma pergunta do parque, com o lembrete. */
 const PARTY_STEPS: Partial<Record<string, string>> = {
-  partyMenu: "quer conhecer nossos 3 pacotes? É só responder sim 😊",
+  partyMenu: "quer que eu já anote os dados da sua festa para a nossa equipe? É só responder sim 😊",
   packageList: "qual pacote você quer conhecer? É só me dizer o número 😊",
   leadOffer: "quer que eu já anote os dados para a nossa equipe de festas? 😊",
 };
@@ -186,8 +186,8 @@ export function handleMessage(text: string, previous: BotState | null, o: BotOpt
   if (pending?.type === "partyMenu") {
     // "tem pacote mensal?" fala de pacote, mas é pergunta do parque: deixa o classificador responder.
     const otherQuestion = c.best && !["PACOTES_FESTA", "FESTAS_EVENTOS"].includes(c.best.intent) && c.best.score >= SCORE.keyword;
-    if (tokens[0] === "1" || (has(tokens, ["pacote", "quero conhecer", "conhecer"]) && !otherQuestion) || saidYes) {
-      return answer("PACOTES_FESTA", 0);
+    if (tokens[0] === "1" || (has(tokens, ["pacote", "quero conhecer", "conhecer", "anota", "anotar"]) && !otherQuestion) || saidYes) {
+      return startLead(text);
     }
     if (tokens[0] === "2" || has(tokens, ["duvida", "pergunta"])) {
       state.topic = "festa";
@@ -306,21 +306,12 @@ export function handleMessage(text: string, previous: BotState | null, o: BotOpt
     const askedIfPays = id === "ANIVERSARIANTE" && has(tokens, ["paga", "pagar", "gratis", "de graca"]);
     const short = forceShort || askedIfPays || alreadyAnswered || followUpQuestion;
 
-    // Pacote específico (quando o PDF já estiver cadastrado).
+    // Pacotes, cardápios e valores ficam com a equipe de festas (decisão do Cauã, 18/12/2026):
+    // o robô só anota os dados da festa.
     if (id === "PACOTES_FESTA" && o.partyFlow) {
-      const pkg = findPackage(tokens, o.packages, pickedFromList);
-      if (pkg) {
-        remember(id);
-        // "Quer que eu já anote?" → "sim": a festa já começa com esse pacote.
-        if (state.leadStatus !== "done") state.lead.package = pkg.id;
-        if (state.leadStatus === "done") return turn({ reply: describePackage(pkg), intent: id, score });
-        // Pedido da Zind: depois de apresentar o pacote, pergunta os dados da festa (um por vez).
-        state.leadStatus = "collecting";
-        const field = nextField(state.lead, o);
-        if (!field) return finishLead(`${describePackage(pkg)}\n---\n`);
-        state.pending = { type: "lead", field, retries: 0 };
-        return turn({ reply: `${describePackage(pkg)}\n---\n${LEAD_INTRO}\n\n${questionFor(field, o.packages)}`, intent: id, score });
-      }
+      remember(id);
+      if (state.leadStatus === "done") return turn({ reply: replies.partyAlreadyHandedOff, intent: id, score });
+      return startLead(text, replies.packagesWithTeam, id);
     }
 
     if (id === "FESTAS_EVENTOS" && state.leadStatus === "done" && o.partyFlow) {
@@ -366,7 +357,7 @@ export function handleMessage(text: string, previous: BotState | null, o: BotOpt
     });
   }
 
-  function startLead(raw: string): BotTurn {
+  function startLead(raw: string, prefix = "", intentId: IntentId = "FESTAS_EVENTOS"): BotTurn {
     state.leadStatus = "collecting";
     state.topic = "festa";
     state.lastIntent = "FESTAS_EVENTOS";
@@ -379,9 +370,13 @@ export function handleMessage(text: string, previous: BotState | null, o: BotOpt
     const field = nextField(state.lead, o);
     if (!field) return finishLead("");
     state.pending = { type: "lead", field, retries: 0 };
-    const noted = pkg ? `Anotei o ${pkg.name}. ` : dateMatch ? `Anotei o ${dateMatch[0]}. ` : "";
-    const reply = field === "date" ? LEAD_START : `Que legal! 🎉 ${packageNote(state.lead, o.packages)}${noted}${questionFor(field, o.packages)}`;
-    return turn({ reply, intent: "FESTAS_EVENTOS", score: SCORE.keyword });
+    const noted = pkg ? `Anotei que você gostou do ${pkg.name}. ` : dateMatch ? `Anotei o ${dateMatch[0]}. ` : "";
+    const reply = prefix
+      ? `${prefix}\n\n${LEAD_INTRO}\n\n${noted}${questionFor(field, o.packages)}`
+      : field === "date"
+        ? LEAD_START
+        : `Que legal! 🎉 ${packageNote(state.lead, o.packages)}${noted}${questionFor(field, o.packages)}`;
+    return turn({ reply, intent: intentId, score: SCORE.keyword });
   }
 
   function continueLead(raw: string, cls: ClassificationDetail, field: PartyLeadField, retries: number): BotTurn {
@@ -414,7 +409,7 @@ export function handleMessage(text: string, previous: BotState | null, o: BotOpt
     if (switched && state.lead.package !== undefined && switched.id !== state.lead.package) {
       state.lead.package = switched.id;
       state.pending = { type: "lead", field, retries };
-      return turn({ reply: `${describePackage(switched)}\n---\nDeixei anotado o ${switched.name} 😊 ${questionFor(field, o.packages)}`, intent: "PACOTES_FESTA", score: SCORE.keyword });
+      return turn({ reply: `Anotei que você gostou do ${switched.name} 😊 ${questionFor(field, o.packages)}`, intent: "PACOTES_FESTA", score: SCORE.keyword });
     }
     const chosen = field === "package" ? findPackage(cls.tokens, o.packages, true) : undefined;
     const parsed = chosen ? { ok: true as const, value: chosen.id } : parseLeadAnswer(field, raw, cls, questionId !== null);

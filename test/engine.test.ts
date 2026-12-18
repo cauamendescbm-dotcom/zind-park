@@ -110,7 +110,7 @@ describe("ConversationEngine", () => {
     });
     await say("quero uma festa");
 
-    expect(results[0]).toContain("faltam: tema, pacote."); // com pacotes: data, convidados, tema e pacote
+    expect(results[0]).toContain("faltam: tema."); // com pacotes: data, convidados e tema
     const lead = [...store.leads.values()][0];
     expect(lead).toMatchObject({
       status: "fechado",
@@ -136,7 +136,7 @@ describe("ConversationEngine", () => {
       return "ok";
     });
     await say("festa");
-    expect(errors[0]).toContain("data desejada, número de convidados, tema, pacote");
+    expect(errors[0]).toContain("data desejada, número de convidados, tema");
     expect(errors[1]).toContain("Pacote inválido");
     expect([...store.leads.values()][0].status).toBe("novo");
     expect(notifier.alerts).toHaveLength(0);

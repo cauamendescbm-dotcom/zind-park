@@ -21,6 +21,9 @@ export const replies = {
   suggestionDeclined: "Tudo bem! 😊 Se precisar de algo, é só me chamar.",
   partyTooBig: (max: number, people: number) =>
     `Que festa grande! 🎉 Os nossos pacotes são para até ${max} convidados.\nPara ${people} pessoas, a nossa equipe confirma com você o que dá para fazer. 💛`,
+  /** Pacotes e valores: quem apresenta é a equipe de festas (decisão do Cauã, 18/12/2026). */
+  packagesWithTeam:
+    "Temos 3 pacotes de comida e decoração, e quem te apresenta cada um, com os cardápios e os valores, é a nossa equipe de festas, certinho para a sua festa 💛",
   partyDoubt: "Claro! Pode me mandar a sua dúvida sobre a festa que eu te ajudo 😊",
   partyAlreadyHandedOff: "O seu pedido de festa já está com a nossa equipe de festas 💛\nA gente vai falar com você por aqui.",
   partyOnWhatsapp: "Para montar a sua festa, chama a gente no WhatsApp que a nossa equipe cuida de tudo 💛\n{{linkWhatsapp}}",
