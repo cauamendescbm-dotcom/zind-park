@@ -1,0 +1,30 @@
+# Confere a cada 30 minutos se o robô está no ar e com o banco ligado.
+# Se falhar, o GitHub avisa o dono do repositório por e-mail (falha de workflow).
+name: vigia do robô
+
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  saude:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Conferir /health (tenta 3 vezes, o servidor pode estar acordando)
+        run: |
+          for i in 1 2 3; do
+            body=$(curl -s -m 60 https://zind-park-production.up.railway.app/health || true)
+            if echo "$body" | grep -q '"ok":true' && echo "$body" | grep -q '"banco":"ok"'; then
+              echo "Robô no ar e banco ok."
+              exit 0
+            fi
+            echo "Tentativa $i falhou: $body"
+            sleep 30
+          done
+          echo "::error::O robô da Zind está fora do ar ou sem banco."
+          exit 1
