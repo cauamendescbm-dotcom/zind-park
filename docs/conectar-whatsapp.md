@@ -41,19 +41,21 @@ Mande para o cliente: `https://zind-park-production.up.railway.app/conectar?chav
 
 ## Instagram
 
-O cartão "Instagram da empresa" aparece quando `INSTAGRAM_CONFIG_ID` está preenchido. O cliente clica,
-entra com o Facebook e autoriza a Página ligada ao Instagram profissional dele. O servidor pega o token da
-Página, inscreve o app nela e passa a responder o Direct dessa conta (vale mais que `INSTAGRAM_PAGE_ID`/
-`INSTAGRAM_TOKEN` do Railway).
+O cartão "Instagram da empresa" aparece quando `INSTAGRAM_CONFIG_ID` está preenchido. O cliente clica, entra
+com o **Instagram** (ou o Facebook) no login da Meta e escolhe a conta. **Não precisa de Página do Facebook**, só
+de conta profissional. O servidor recebe um token que não vence, inscreve o app na conta e passa a responder o
+Direct dela (vale mais que `INSTAGRAM_PAGE_ID`/`INSTAGRAM_TOKEN` do Railway).
 
-Para ligar:
-1. Em Facebook Login para Empresas > Configurações, crie **outra** configuração (tipo "Token de acesso do
-   usuário") com as permissões `instagram_basic`, `instagram_manage_messages`, `instagram_manage_comments`,
-   `pages_show_list`, `pages_manage_metadata` e `pages_read_engagement`. Copie o ID dela.
-2. No Railway: `INSTAGRAM_CONFIG_ID` = esse ID.
-3. No app da Meta, o webhook do produto Instagram continua o mesmo (`/webhook`, ver `docs/meta-webhook.md`).
+Para ligar (developers.facebook.com > app > Casos de uso > "Gerenciar mensagens e conteúdo no Instagram" >
+"Configuração da API com login unificado"):
+1. Crie a configuração com `instagram_basic`, `instagram_manage_messages` e `instagram_manage_comments`. Copie o ID.
+2. Em "URL de redirecionamento", salve `https://SEU-ROBO/conectar/instagram/retorno`.
+3. Em "Configurar webhooks", use `https://SEU-ROBO/webhook` e assine `messages`, `messaging_postbacks` e `comments`.
+4. No Railway: `INSTAGRAM_CONFIG_ID` = o ID. Se o endereço do robô mudar, preencha também `PUBLIC_URL`.
+5. Enquanto as permissões não tiverem acesso avançado (Análise do App), só conecta quem tem função no app:
+   convide a conta como "Testador do Instagram" em Funções do app.
 
-Se a pessoa tiver várias Páginas, o robô usa a primeira que tem Instagram profissional.
+Se a pessoa autorizar várias contas, o robô usa a primeira.
 
 ## QR Codes
 

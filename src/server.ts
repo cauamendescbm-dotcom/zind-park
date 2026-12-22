@@ -10,7 +10,7 @@ import {
 import { handleComment, loadCommentTriggers } from "./campaigns/comment-triggers.js";
 import type { ChannelAdapter, StaffNotifier } from "./channels/types.js";
 import { channelOfWebhook } from "./channels/webhook.js";
-import { finishInstagramSignup, finishSignup } from "./channels/embeddedSignup.js";
+import { finishInstagramSignup, finishSignup, instagramLoginUrl, loginStateOk, makeLoginState } from "./channels/embeddedSignup.js";
 import {
   onlyForPhoneNumber,
   parseWhatsAppEchoes,
@@ -20,7 +20,7 @@ import {
   WhatsAppClient,
   WhatsAppStaffNotifier,
 } from "./channels/whatsapp.js";
-import { buildQrCodes, keyMatches, renderConnectPage } from "./connectPage.js";
+import { buildQrCodes, keyMatches, renderConnectPage, renderResultPage } from "./connectPage.js";
 import { loadConfig, resolveBotMode, staffNumbers } from "./config.js";
 import { ConversationEngine } from "./core/engine.js";
 import { followupOptions, runFollowups } from "./core/followup.js";
@@ -82,7 +82,7 @@ let igAccountId = igConnected?.accountId ?? config.INSTAGRAM_ACCOUNT_ID;
 if (igConnected) console.log(`[server] Instagram pela conta conectada na página: @${igConnected.username ?? igConnected.accountId}`);
 
 const newInstagram = (pageId: string, pageToken: string) =>
-  new InstagramClient({ pageId, pageToken, apiVersion: config.WHATSAPP_API_VERSION, apiBase: config.INSTAGRAM_API_BASE });
+  new InstagramClient({ pageId, pageToken, apiVersion: config.INSTAGRAM_API_VERSION, apiBase: config.INSTAGRAM_API_BASE });
 
 function enableInstagram(ig: InstagramClient) {
   channels.instagram = ig;
@@ -384,24 +384,52 @@ app.post("/conectar/finalizar", async (req, reply) => {
   }
 });
 
-app.post("/conectar/instagram", async (req, reply) => {
-  const b = (req.body ?? {}) as Record<string, unknown>;
-  if (!connectReady() || !config.INSTAGRAM_CONFIG_ID || !keyMatches(b.chave, config.CONECTAR_CHAVE)) {
-    return reply.code(403).send({ erro: "link inválido" });
+// Instagram: a página manda para o login da Meta, e a Meta devolve a pessoa em /conectar/instagram/retorno.
+const instagramRedirectUri = () => `${config.PUBLIC_URL.replace(/\/$/, "")}/conectar/instagram/retorno`;
+
+app.get("/conectar/instagram", async (req, reply) => {
+  const { chave } = req.query as Record<string, string>;
+  if (!connectReady() || !config.INSTAGRAM_CONFIG_ID || !keyMatches(chave, config.CONECTAR_CHAVE)) {
+    return reply.code(403).type("text/plain; charset=utf-8").send("Link inválido. Peça o link certo para quem te mandou.");
   }
-  if (typeof b.code !== "string") return reply.code(400).send({ erro: "faltou o retorno da Meta" });
+  return reply.header("Cache-Control", "no-store").redirect(
+    instagramLoginUrl({
+      appId: config.META_APP_ID!,
+      configId: config.INSTAGRAM_CONFIG_ID,
+      redirectUri: instagramRedirectUri(),
+      state: makeLoginState(config.CONECTAR_CHAVE!),
+      apiVersion: config.INSTAGRAM_API_VERSION,
+    }),
+  );
+});
+
+app.get("/conectar/instagram/retorno", async (req, reply) => {
+  const q = req.query as Record<string, string>;
+  const page = (status: number, title: string, text: string) =>
+    reply.code(status).header("Cache-Control", "no-store").type("text/html; charset=utf-8").send(renderResultPage(title, text));
+  if (!connectReady() || !config.INSTAGRAM_CONFIG_ID || !loginStateOk(q.state, config.CONECTAR_CHAVE!)) {
+    return page(403, "Link vencido", "Abra de novo a página de conexão e clique em Conectar Instagram.");
+  }
+  if (typeof q.code !== "string" || !q.code) {
+    req.log.warn({ erro: q.error, motivo: q.error_reason, detalhe: q.error_description }, "login do Instagram não foi concluído");
+    return page(400, "A conexão não foi concluída", "Abra de novo a página de conexão e tente outra vez.");
+  }
   try {
-    const conn = await finishInstagramSignup(b.code, signupOptions());
+    const conn = await finishInstagramSignup(
+      q.code,
+      { ...signupOptions(), apiVersion: config.INSTAGRAM_API_VERSION, apiBase: config.INSTAGRAM_API_BASE },
+      instagramRedirectUri(),
+    );
     await store.saveInstagramConnection(conn);
     igAccountId = conn.accountId;
     const ig = channels.instagram as InstagramClient | undefined;
     if (ig) ig.setCredentials(conn.pageId, conn.pageToken);
     else enableInstagram(newInstagram(conn.pageId, conn.pageToken));
-    req.log.info({ pageId: conn.pageId, usuario: conn.username }, "Instagram conectado pela página");
-    return reply.send({ ok: true, usuario: conn.username });
+    req.log.info({ conta: conn.accountId, usuario: conn.username }, "Instagram conectado pela página");
+    return page(200, "Instagram conectado!", `${conn.username ? `O @${conn.username} está` : "Seu Instagram está"} ligado no atendente. Pode fechar esta página.`);
   } catch (err) {
     req.log.error(err, "falha ao conectar o Instagram");
-    return reply.code(502).send({ erro: `a Meta recusou a conexão (${err instanceof Error ? err.message : String(err)})`.slice(0, 300) });
+    return page(502, "A Meta recusou a conexão", (err instanceof Error ? err.message : String(err)).slice(0, 300));
   }
 });
 

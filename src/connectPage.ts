@@ -85,7 +85,7 @@ const STEPS: [string, string][] = [
   ["Clique em conectar", "Entre com o Facebook da sua empresa. É a tela oficial da Meta."],
   ["Escolha o número", "Selecione a empresa e o número do WhatsApp que o robô vai atender."],
   ["Escaneie o QR Code", "Abra o WhatsApp Business no celular e aponte para o código que aparece."],
-  ["Ligue o Instagram", "Um clique: autorize a Página do Facebook ligada ao seu Instagram profissional."],
+  ["Ligue o Instagram", "Entre com o Instagram da empresa e autorize. Não precisa de Página do Facebook."],
   ["Pronto!", "O robô já responde. Imprima os seus QR Codes e espalhe para os clientes."],
 ];
 
@@ -94,7 +94,7 @@ const FAQ: [string, string][] = [
   ["Meu número pode ser bloqueado?", "Não por causa da conexão: ela é feita pelo cadastro oficial da Meta, não por um WhatsApp Web \"pirata\"."],
   ["Preciso do WhatsApp Business?", "Para o QR Code, sim. É grátis e dá para passar o seu número do WhatsApp comum para ele sem perder nada."],
   ["E se eu quiser responder eu mesmo?", "É só responder pelo celular. O robô percebe e fica quieto naquela conversa por um tempo."],
-  ["Por que o Instagram pede o Facebook?", "Porque é assim que a Meta libera o Direct para atendimento: a conta precisa ser profissional e estar ligada a uma Página do Facebook."],
+  ["Preciso de Facebook para ligar o Instagram?", "Não. Dá para entrar com o próprio Instagram. A conta só precisa ser profissional (Empresa ou Criador de conteúdo)."],
   ["Para que servem os QR Codes?", "Seus clientes apontam a câmera e caem direto na conversa com você, no WhatsApp ou no Direct. Coloque no balcão, no cardápio, no cartão."],
   ["Posso desconectar?", "Pode, a qualquer momento. É só falar com quem te mandou o link."],
 ];
@@ -297,8 +297,8 @@ export function renderConnectPage(o: ConnectPageOptions): string {
           <div class="canal">
             <h2><span class="dot ig"></span>Instagram da empresa</h2>
             ${igAtual}
-            <p>Conta profissional ligada a uma Página do Facebook.</p>
-            <button id="btn-ig" class="btn btn-ig"><span class="ico">${icon("camera")}</span><span><b>Conectar Instagram</b><small>Entrar com o Facebook e autorizar a Página</small></span></button>
+            <p>Conta profissional (Empresa ou Criador de conteúdo).</p>
+            <button id="btn-ig" class="btn btn-ig"><span class="ico">${icon("camera")}</span><span><b>Conectar Instagram</b><small>Entrar com o Instagram e autorizar</small></span></button>
           </div>` : ""}
           <div id="status" role="status"></div>
         </div>
@@ -425,13 +425,11 @@ export function renderConnectPage(o: ConnectPageOptions): string {
     });
   }
 
+  // O login do Instagram abre nesta mesma aba: a Meta devolve a pessoa para o robô no fim.
   function conectarInstagram() {
-    abrirMeta(cfg.igConfigId, null, (resp) => {
-      if (!resp.authResponse || !resp.authResponse.code) { mostrar("A janela foi fechada antes do fim. Pode tentar de novo.", "erro"); liberar(); return; }
-      mostrar("Quase lá, ligando o atendente no seu Instagram...");
-      enviar("/conectar/instagram", { code: resp.authResponse.code },
-        (r) => "Pronto! " + (r.usuario ? "O @" + r.usuario + " está" : "Seu Instagram está") + " ligado no atendente.").catch(falhou);
-    });
+    botoes.forEach((b) => b.disabled = true);
+    mostrar("Abrindo o login da Meta...");
+    location.href = "/conectar/instagram?chave=" + encodeURIComponent(cfg.key);
   }
 
   const ligar = (id, fn) => { const b = document.getElementById(id); if (b) b.onclick = fn; };
@@ -444,4 +442,14 @@ export function renderConnectPage(o: ConnectPageOptions): string {
 <script async defer crossorigin="anonymous" src="https://connect.facebook.net/pt_BR/sdk.js"></script>
 </body>
 </html>`;
+}
+
+/** Página simples com o resultado do login do Instagram. */
+export function renderResultPage(title: string, text: string): string {
+  return `<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex"><title>${esc(title)}</title>
+<style>body{font-family:system-ui,sans-serif;background:#f6f8f7;color:#1f2a24;display:grid;place-items:center;min-height:100vh;margin:0;padding:24px;box-sizing:border-box}
+main{background:#fff;border:1px solid #e3e9e5;border-radius:16px;padding:32px;max-width:440px;text-align:center}h1{font-size:1.4rem;margin:0 0 12px}p{margin:0;line-height:1.5;overflow-wrap:anywhere}</style>
+</head><body><main><h1>${esc(title)}</h1><p>${esc(text)}</p></main></body></html>`;
 }

@@ -42,14 +42,18 @@ const schema = z.object({
   WHATSAPP_CONFIG_ID: optional,
   // Login para Empresas > Configurações > id da configuração com as permissões do Instagram (opcional)
   INSTAGRAM_CONFIG_ID: optional,
+  // Endereço público do robô (a Meta devolve a pessoa para cá depois do login do Instagram)
+  PUBLIC_URL: z.string().default("https://zind-park-production.up.railway.app"),
   // Senha do link: a página só abre em /conectar?chave=ESTA_SENHA (sem ela, a página fica desligada)
   CONECTAR_CHAVE: optional,
 
-  // Instagram (Messenger API para Instagram, conta profissional ligada a uma Página do Facebook)
+  // Instagram (Messenger API para Instagram, conta profissional)
   INSTAGRAM_PAGE_ID: optional,
   INSTAGRAM_PAGE_TOKEN: optional,
   INSTAGRAM_ACCOUNT_ID: optional,
   INSTAGRAM_VERIFY_TOKEN: optional,
+  // O login do Instagram sem Página do Facebook é da versão nova da API
+  INSTAGRAM_API_VERSION: z.string().default("v27.0"),
   INSTAGRAM_API_BASE: z.string().default("https://graph.facebook.com"),
   // Link para onde o Instagram manda quem quer festa, ex.: https://wa.me/5541999999999
   ZIND_WHATSAPP_LINK: z.string().default("[PREENCHER link do WhatsApp do Zind]"),
