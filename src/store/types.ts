@@ -151,9 +151,9 @@ export interface WhatsAppConnection {
   connectedAt: Date;
 }
 
-/** Instagram conectado pela página /conectar (login da Meta com a Página do Facebook). */
+/** Instagram conectado pela página /conectar (login da Meta, sem Página do Facebook). */
 export interface InstagramConnection {
-  /** Página do Facebook ligada à conta profissional do Instagram. */
+  /** Por onde as mensagens saem: a conta do Instagram ou, nas conexões antigas, a Página do Facebook. */
   pageId: string;
   pageName: string | null;
   pageToken: string;

@@ -1,4 +1,4 @@
-import { randomInt } from "node:crypto";
+import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
 import type { InstagramConnection, WhatsAppConnection } from "../store/types.js";
 
 /**
@@ -48,8 +48,8 @@ function graph(opts: SignupOptions) {
 }
 
 /** Troca o `code` do login da Meta pelo token. */
-async function exchangeCode(call: ReturnType<typeof graph>, opts: SignupOptions, code: string): Promise<string> {
-  const q = new URLSearchParams({ client_id: opts.appId, client_secret: opts.appSecret, code });
+async function exchangeCode(call: ReturnType<typeof graph>, opts: SignupOptions, code: string, redirectUri?: string): Promise<string> {
+  const q = new URLSearchParams({ client_id: opts.appId, client_secret: opts.appSecret, code, ...(redirectUri ? { redirect_uri: redirectUri } : {}) });
   const { access_token: token } = await call(`/oauth/access_token?${q}`);
   if (!token) throw new Error("a Meta não devolveu o token");
   return token;
@@ -88,27 +88,59 @@ export async function finishSignup(input: SignupInput, opts: SignupOptions): Pro
   };
 }
 
-/**
- * Instagram: o cliente entra com o Facebook (Login para Empresas) e autoriza a Página ligada à conta
- * profissional. Aqui o servidor troca o `code` pelo token, acha a Página que tem Instagram, pega o
- * token da Página e inscreve o app nela (para as mensagens do Direct chegarem no webhook).
- */
-export async function finishInstagramSignup(code: string, opts: SignupOptions): Promise<InstagramConnection> {
-  const call = graph(opts);
-  const userToken = await exchangeCode(call, opts, code);
-  const pages = await call(`/me/accounts?fields=id,name,access_token,instagram_business_account{id,username}`, { token: userToken });
-  const page = (pages?.data ?? []).find((p: any) => p?.instagram_business_account?.id && p?.access_token);
-  if (!page) throw new Error("nenhuma Página do Facebook com Instagram profissional foi autorizada");
-  await call(`/${page.id}/subscribed_apps?subscribed_fields=messages,messaging_postbacks,message_echoes`, {
-    method: "POST",
-    token: page.access_token,
+/** Endereço do login oficial da Meta para o Instagram ("login unificado": entra com o Instagram ou com o Facebook). */
+export function instagramLoginUrl(o: { appId: string; configId: string; redirectUri: string; state: string; apiVersion: string }): string {
+  const q = new URLSearchParams({
+    client_id: o.appId,
+    config_id: o.configId,
+    redirect_uri: o.redirectUri,
+    response_type: "code",
+    // Sempre mostra a opção do Instagram, mesmo com um Facebook já aberto no navegador.
+    prompt: "login",
+    state: o.state,
   });
+  return `https://www.facebook.com/${o.apiVersion}/dialog/oauth?${q}`;
+}
+
+const STATE_TTL_MS = 30 * 60_000;
+const stateSignature = (issuedAt: string, secret: string) =>
+  createHmac("sha256", secret).update(`instagram:${issuedAt}`).digest("hex");
+
+/** Selo do pedido de login: na volta, prova que ele saiu da página /conectar há pouco tempo. */
+export function makeLoginState(secret: string, now = Date.now()): string {
+  return `${now}.${stateSignature(String(now), secret)}`;
+}
+
+export function loginStateOk(state: unknown, secret: string, now = Date.now()): boolean {
+  if (typeof state !== "string") return false;
+  const [issuedAt, signature] = state.split(".");
+  if (!/^\d+$/.test(issuedAt) || !signature) return false;
+  const age = now - Number(issuedAt);
+  if (age < 0 || age > STATE_TTL_MS) return false;
+  const a = Buffer.from(signature);
+  const b = Buffer.from(stateSignature(issuedAt, secret));
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+/**
+ * Instagram: o cliente entra com o Instagram (ou o Facebook) no login da Meta e escolhe a conta
+ * profissional. Não precisa de Página do Facebook. Aqui o servidor troca o `code` pelo token (que não
+ * vence), acha a conta autorizada e inscreve o app nela (para as mensagens do Direct chegarem no webhook).
+ */
+export async function finishInstagramSignup(code: string, opts: SignupOptions, redirectUri: string): Promise<InstagramConnection> {
+  const call = graph(opts);
+  const token = await exchangeCode(call, opts, code, redirectUri);
+  const accounts = await call(`/me/assigned_instagram_accounts?fields=id,username`, { token });
+  const account = accounts?.data?.[0];
+  if (!account?.id) throw new Error("nenhuma conta profissional do Instagram foi autorizada");
+  await call(`/${account.id}/subscribed_apps?subscribed_fields=messages,messaging_postbacks,comments`, { method: "POST", token });
   return {
-    pageId: page.id,
-    pageName: page.name ?? null,
-    pageToken: page.access_token,
-    accountId: page.instagram_business_account.id,
-    username: page.instagram_business_account.username ?? null,
+    // Neste login as mensagens saem pela própria conta do Instagram, no lugar da Página.
+    pageId: account.id,
+    pageName: null,
+    pageToken: token,
+    accountId: account.id,
+    username: account.username ?? null,
     connectedAt: new Date(),
   };
 }

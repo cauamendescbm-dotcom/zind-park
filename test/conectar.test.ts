@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { finishInstagramSignup, finishSignup } from "../src/channels/embeddedSignup.js";
+import { finishInstagramSignup, finishSignup, instagramLoginUrl, loginStateOk, makeLoginState } from "../src/channels/embeddedSignup.js";
 import { onlyForPhoneNumber, parseWhatsAppWebhook } from "../src/channels/whatsapp.js";
-import { buildQrCodes, keyMatches, renderConnectPage } from "../src/connectPage.js";
+import { buildQrCodes, keyMatches, renderConnectPage, renderResultPage } from "../src/connectPage.js";
 import { MemoryStore } from "../src/store/memory.js";
 
 const opts = { appId: "app1", appSecret: "segredo", apiVersion: "v23.0" };
@@ -112,27 +112,47 @@ describe("página /conectar", () => {
 });
 
 describe("finishInstagramSignup", () => {
-  it("acha a Página com Instagram e inscreve o app nela", async () => {
+  const volta = "https://robo/conectar/instagram/retorno";
+
+  it("acha a conta do Instagram sem Página do Facebook e inscreve o app nela", async () => {
     const fetchFn = fakeMeta({
-      "/oauth/access_token": { access_token: "tok-usuario" },
-      "/me/accounts": {
-        data: [
-          { id: "pg0", name: "Sem Insta", access_token: "x" },
-          { id: "pg1", name: "Zind", access_token: "tok-pagina", instagram_business_account: { id: "ig1", username: "zindparque" } },
-        ],
-      },
-      "/pg1/subscribed_apps": { success: true },
+      "/oauth/access_token": { access_token: "tok-negocio" },
+      "/me/assigned_instagram_accounts": { data: [{ id: "ig1", username: "zindparque" }] },
+      "/ig1/subscribed_apps": { success: true },
     });
-    const conn = await finishInstagramSignup("c1", { ...opts, fetchFn });
-    expect(calls(fetchFn)).toEqual(["GET /oauth/access_token", "GET /me/accounts", "POST /pg1/subscribed_apps"]);
-    expect((fetchFn.mock.calls[2][1]!.headers as Record<string, string>).Authorization).toBe("Bearer tok-pagina");
+    const conn = await finishInstagramSignup("c1", { ...opts, fetchFn }, volta);
+    expect(calls(fetchFn)).toEqual(["GET /oauth/access_token", "GET /me/assigned_instagram_accounts", "POST /ig1/subscribed_apps"]);
+    expect(new URL(String(fetchFn.mock.calls[0][0])).searchParams.get("redirect_uri")).toBe(volta);
+    expect((fetchFn.mock.calls[2][1]!.headers as Record<string, string>).Authorization).toBe("Bearer tok-negocio");
     expect(String(fetchFn.mock.calls[2][0])).toContain("subscribed_fields=messages");
-    expect(conn).toMatchObject({ pageId: "pg1", pageToken: "tok-pagina", accountId: "ig1", username: "zindparque" });
+    expect(conn).toMatchObject({ pageId: "ig1", pageToken: "tok-negocio", accountId: "ig1", username: "zindparque" });
   });
 
-  it("avisa quando nenhuma Página com Instagram foi autorizada", async () => {
-    const fetchFn = fakeMeta({ "/oauth/access_token": { access_token: "t" }, "/me/accounts": { data: [] } });
-    await expect(finishInstagramSignup("c", { ...opts, fetchFn })).rejects.toThrow(/Instagram profissional/);
+  it("avisa quando nenhuma conta do Instagram foi autorizada", async () => {
+    const fetchFn = fakeMeta({ "/oauth/access_token": { access_token: "t" }, "/me/assigned_instagram_accounts": { data: [] } });
+    await expect(finishInstagramSignup("c", { ...opts, fetchFn }, volta)).rejects.toThrow(/Instagram/);
+  });
+});
+
+describe("login do Instagram", () => {
+  it("monta o endereço oficial da Meta e sempre oferece entrar com o Instagram", () => {
+    const u = new URL(instagramLoginUrl({ appId: "app1", configId: "cfg2", redirectUri: "https://robo/volta", state: "s1", apiVersion: "v23.0" }));
+    expect(u.origin + u.pathname).toBe("https://www.facebook.com/v23.0/dialog/oauth");
+    expect(Object.fromEntries(u.searchParams)).toEqual({ client_id: "app1", config_id: "cfg2", redirect_uri: "https://robo/volta", response_type: "code", prompt: "login", state: "s1" });
+  });
+
+  it("só aceita a volta de um login que saiu da página há pouco tempo", () => {
+    const agora = 1_800_000_000_000;
+    const state = makeLoginState("chave", agora);
+    expect(loginStateOk(state, "chave", agora + 60_000)).toBe(true);
+    expect(loginStateOk(state, "outra", agora + 60_000)).toBe(false);
+    expect(loginStateOk(state, "chave", agora + 31 * 60_000)).toBe(false);
+    expect(loginStateOk(state.replace(/^\d+/, String(agora + 1)), "chave", agora + 60_000)).toBe(false);
+    for (const ruim of [undefined, "", "abc", "123", "123."]) expect(loginStateOk(ruim, "chave", agora)).toBe(false);
+  });
+
+  it("a página de resultado não deixa passar HTML", () => {
+    expect(renderResultPage("Erro", "<script>x</script>")).not.toContain("<script>");
   });
 });
 
